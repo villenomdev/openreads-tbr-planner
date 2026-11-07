@@ -13,6 +13,7 @@ class PlanBookDialog extends StatefulWidget {
   final DateTime? initialStartDate;
   final bool isPlanningFromWishlist;
   final String? initialStatus;
+  final bool isWishlistOnly;
 
   const PlanBookDialog({
     super.key,
@@ -20,6 +21,7 @@ class PlanBookDialog extends StatefulWidget {
     this.initialStartDate,
     this.isPlanningFromWishlist = false,
     this.initialStatus,
+    this.isWishlistOnly = false,
   });
 
   @override
@@ -202,16 +204,18 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
       bookId: _selectedBookId,
       title: _titleController.text.trim(),
       author: _authorController.text.trim().isNotEmpty ? _authorController.text.trim() : null,
-      status: widget.item != null
-          ? widget.item!.status
-          : (widget.initialStatus ?? (isPlanned ? 'planned' : 'wishlist')),
-      priority: int.tryParse(_priorityController.text) ?? 0,
-      note: _noteController.text.trim().isNotEmpty ? _noteController.text.trim() : null,
-      plannedStartDate: isPlanned ? _startDate : null,
-      plannedEndDate: isPlanned ? _endDate : null,
-      dailyPages: int.tryParse(_dailyPagesController.text),
-      totalPages: int.tryParse(_totalPagesController.text),
-      tags: _tagsController.text.trim().isNotEmpty ? _tagsController.text.trim() : null,
+      status: widget.isWishlistOnly
+          ? 'wishlist'
+          : (widget.item != null
+              ? widget.item!.status
+              : (widget.initialStatus ?? (isPlanned ? 'planned' : 'wishlist'))),
+      priority: widget.isWishlistOnly ? 0 : (int.tryParse(_priorityController.text) ?? 0),
+      note: widget.isWishlistOnly ? null : (_noteController.text.trim().isNotEmpty ? _noteController.text.trim() : null),
+      plannedStartDate: widget.isWishlistOnly ? null : (isPlanned ? _startDate : null),
+      plannedEndDate: widget.isWishlistOnly ? null : (isPlanned ? _endDate : null),
+      dailyPages: widget.isWishlistOnly ? null : int.tryParse(_dailyPagesController.text),
+      totalPages: widget.isWishlistOnly ? null : int.tryParse(_totalPagesController.text),
+      tags: widget.isWishlistOnly ? null : (_tagsController.text.trim().isNotEmpty ? _tagsController.text.trim() : null),
       createdAt: widget.item?.createdAt,
     );
 
@@ -259,9 +263,11 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      widget.item == null
-                          ? 'Novo plano'
-                          : (widget.isPlanningFromWishlist ? 'Planejar leitura' : 'Editar plano'),
+                      widget.isWishlistOnly
+                          ? (widget.item == null ? 'Adicionar à Wishlist' : 'Editar Wishlist')
+                          : (widget.item == null
+                              ? 'Novo plano'
+                              : (widget.isPlanningFromWishlist ? 'Planejar leitura' : 'Editar plano')),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -275,43 +281,49 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
               Expanded(
                 child: ListView(
                   children: [
-                    if (_userBooks.isNotEmpty) ...[
-                      _buildStyledField(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<int>(
-                            value: _selectedBookId,
-                            isExpanded: true,
-                            hint: const Text('Escolher livro do OpenReads (opcional)', style: TextStyle(fontSize: 13)),
-                            items: [
-                              const DropdownMenuItem<int>(
-                                value: null,
-                                child: Text('Nenhum (Entrada manual)', style: TextStyle(fontSize: 13)),
-                              ),
-                              ..._userBooks.map(
-                                (b) => DropdownMenuItem<int>(
-                                  value: b.id,
-                                  child: Text(
-                                    '${b.title}${b.author.isNotEmpty ? " — ${b.author}" : ""}',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
+                    // Campo 1: Nenhum (Entrada manual) / Livro do OpenReads
+                    _buildStyledField(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          value: _selectedBookId,
+                          isExpanded: true,
+                          hint: const Text('Nenhum (Entrada manual)', style: TextStyle(fontSize: 13)),
+                          items: [
+                            const DropdownMenuItem<int>(
+                              value: null,
+                              child: Text('Nenhum (Entrada manual)', style: TextStyle(fontSize: 13)),
+                            ),
+                            ..._userBooks.map(
+                              (b) => DropdownMenuItem<int>(
+                                value: b.id,
+                                child: Text(
+                                  '${b.title}${b.author.isNotEmpty ? " — ${b.author}" : ""}',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13),
                                 ),
                               ),
-                            ],
-                            onChanged: (bookId) {
-                              if (bookId == null) {
-                                setState(() => _selectedBookId = null);
-                              } else {
-                                final b = _userBooks.firstWhere((element) => element.id == bookId);
-                                _onBookSelected(b);
-                              }
-                            },
-                          ),
+                            ),
+                          ],
+                          onChanged: (bookId) {
+                            if (bookId == null) {
+                              setState(() {
+                                _selectedBookId = null;
+                                if (widget.isWishlistOnly) {
+                                  _titleController.clear();
+                                  _authorController.clear();
+                                }
+                              });
+                            } else {
+                              final b = _userBooks.firstWhere((element) => element.id == bookId);
+                              _onBookSelected(b);
+                            }
+                          },
                         ),
                       ),
-                      const SizedBox(height: 10),
-                    ],
+                    ),
+                    const SizedBox(height: 10),
+                    // Campo 2: Título
                     _buildStyledField(
                       child: TextFormField(
                         controller: _titleController,
@@ -325,6 +337,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                       ),
                     ),
                     const SizedBox(height: 10),
+                    // Campo 3: Autor
                     _buildStyledField(
                       child: TextFormField(
                         controller: _authorController,
@@ -336,8 +349,9 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
+                    if (!widget.isWishlistOnly) ...[
+                      const SizedBox(height: 10),
+                      Row(
                       children: [
                         Expanded(
                           child: InkWell(
@@ -503,7 +517,8 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                       ),
                     ),
                   ],
-                ),
+                ],
+              ),
               ),
               const SizedBox(height: 12),
               Row(

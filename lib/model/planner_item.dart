@@ -83,29 +83,46 @@ class PlannerItem {
   }
 
   factory PlannerItem.fromMap(Map<String, dynamic> map) {
+    DateTime parseDate(dynamic val) {
+      if (val == null) return DateTime.now();
+      if (val is int) {
+        // Unix epoch timestamp in seconds or milliseconds
+        if (val > 10000000000) {
+          return DateTime.fromMillisecondsSinceEpoch(val);
+        } else {
+          return DateTime.fromMillisecondsSinceEpoch(val * 1000);
+        }
+      }
+      return DateTime.tryParse(val.toString()) ?? DateTime.now();
+    }
+
+    DateTime? parseNullableDate(dynamic val) {
+      if (val == null) return null;
+      if (val is int) {
+        if (val > 10000000000) {
+          return DateTime.fromMillisecondsSinceEpoch(val);
+        } else {
+          return DateTime.fromMillisecondsSinceEpoch(val * 1000);
+        }
+      }
+      return DateTime.tryParse(val.toString());
+    }
+
     return PlannerItem(
       id: map['id'] as int?,
       bookId: map['book_id'] as int?,
       title: map['title'] as String? ?? '',
       author: map['author'] as String?,
       status: map['status'] as String? ?? 'wishlist',
-      priority: map['priority'] as int? ?? 0,
+      priority: (map['priority'] is int) ? (map['priority'] as int) : 0,
       note: map['note'] as String?,
-      plannedStartDate: map['planned_start_date'] != null
-          ? DateTime.tryParse(map['planned_start_date'] as String)
-          : null,
-      plannedEndDate: map['planned_end_date'] != null
-          ? DateTime.tryParse(map['planned_end_date'] as String)
-          : null,
+      plannedStartDate: parseNullableDate(map['planned_start_date']),
+      plannedEndDate: parseNullableDate(map['planned_end_date']),
       dailyPages: map['daily_pages'] as int?,
       totalPages: map['total_pages'] as int?,
       tags: map['tags'] as String?,
-      createdAt: map['created_at'] != null
-          ? DateTime.tryParse(map['created_at'] as String) ?? DateTime.now()
-          : DateTime.now(),
-      updatedAt: map['updated_at'] != null
-          ? DateTime.tryParse(map['updated_at'] as String) ?? DateTime.now()
-          : DateTime.now(),
+      createdAt: parseDate(map['created_at']),
+      updatedAt: parseDate(map['updated_at']),
     );
   }
 

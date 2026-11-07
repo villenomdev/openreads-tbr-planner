@@ -190,29 +190,68 @@ class BackupImport {
 
     await bookCubit.removeAllBooks();
 
+    // Index all cover images in tmpPath (supports subdirectories and various extensions)
+    final Map<String, File> coverFilesMap = {};
+    try {
+      final entities = tmpPath.listSync(recursive: true);
+      for (final entity in entities) {
+        if (entity is File) {
+          final fileName = path.basename(entity.path).toLowerCase();
+          final baseName = path.basenameWithoutExtension(entity.path).toLowerCase();
+          coverFilesMap[fileName] = entity;
+          coverFilesMap[baseName] = entity;
+        }
+      }
+    } catch (_) {}
+
     for (var bookString in bookStrings) {
       if (bookString.trim().isEmpty) continue;
       try {
-        final newBook = Book.fromJSON(jsonDecode(bookString));
+        final rawJson = jsonDecode(bookString);
+        final newBook = Book.fromJSON(rawJson);
         File? coverFile;
 
-        if (newBook.hasCover) {
-          coverFile = File('${tmpPath.path}/${newBook.id}.jpg');
-          newBook.cover = null;
+        if (newBook.id != null) {
+          final idStr = newBook.id.toString().toLowerCase();
+          coverFile = coverFilesMap['$idStr.jpg'] ??
+              coverFilesMap['$idStr.jpeg'] ??
+              coverFilesMap['$idStr.png'] ??
+              coverFilesMap['$idStr.webp'] ??
+              coverFilesMap[idStr];
         }
 
-        bookCubit.addBook(
+        if (coverFile != null && coverFile.existsSync()) {
+          newBook.hasCover = true;
+        }
+        newBook.cover = null;
+
+        final bookID = await bookCubit.addBook(
           newBook,
           refreshBooks: false,
-          cover: coverFile?.existsSync() == true ? coverFile?.readAsBytesSync() : null,
         );
+
+        if (coverFile != null && coverFile.existsSync()) {
+          try {
+            final dest1 = File('${appDocumentsDirectory.path}/$bookID.jpg');
+            coverFile.copySync(dest1.path);
+            if (newBook.id != null && newBook.id != bookID) {
+              final dest2 = File('${appDocumentsDirectory.path}/${newBook.id}.jpg');
+              coverFile.copySync(dest2.path);
+            }
+          } catch (_) {
+            try {
+              final bytes = coverFile.readAsBytesSync();
+              File('${appDocumentsDirectory.path}/$bookID.jpg').writeAsBytesSync(bytes);
+            } catch (_) {}
+          }
+        }
       } catch (e) {
         BackupGeneral.showInfoSnackbar(e.toString());
       }
     }
 
-    bookCubit.getAllBooksByStatus();
-    bookCubit.getAllBooks();
+    await bookCubit.getAllBooksByStatus();
+    await bookCubit.getAllBooks();
 
     await _restoreChallengeTargetsV4(context, tmpPath);
   }
@@ -350,7 +389,7 @@ class BackupImport {
           newBook.cover = null;
         }
 
-        bookCubit.addBook(
+        await bookCubit.addBook(
           newBook,
           refreshBooks: false,
           cover: cover,
