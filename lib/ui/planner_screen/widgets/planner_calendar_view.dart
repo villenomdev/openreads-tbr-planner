@@ -8,21 +8,21 @@ import 'package:openreads/ui/planner_screen/widgets/planner_item_card.dart';
 class PlannerCalendarView extends StatefulWidget {
   final List<PlannerItem> plannedItems;
   final List<PlannerItem> finishedItems;
-  final Function(DateTime selectedDate) onAddForDate;
-  final Function(PlannerItem item) onEditItem;
-  final Function(PlannerItem item) onDeleteItem;
-  final Function(PlannerItem item) onMoveToWishlist;
-  final Function(PlannerItem item) onMarkFinished;
+  final Function(DateTime selectedDate)? onAddForDate;
+  final Function(PlannerItem item)? onEditItem;
+  final Function(PlannerItem item)? onDeleteItem;
+  final Function(PlannerItem item)? onMoveToWishlist;
+  final Function(PlannerItem item)? onMarkFinished;
 
   const PlannerCalendarView({
     super.key,
     required this.plannedItems,
     this.finishedItems = const [],
-    required this.onAddForDate,
-    required this.onEditItem,
-    required this.onDeleteItem,
-    required this.onMoveToWishlist,
-    required this.onMarkFinished,
+    this.onAddForDate,
+    this.onEditItem,
+    this.onDeleteItem,
+    this.onMoveToWishlist,
+    this.onMarkFinished,
   });
 
   @override
@@ -308,11 +308,12 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                 'Planos em ${dateFormat.format(_selectedDate)} (${selectedDayItems.length})',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
-              TextButton.icon(
-                onPressed: () => widget.onAddForDate(_selectedDate),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Planejar', style: TextStyle(fontSize: 13)),
-              ),
+              if (widget.onAddForDate != null)
+                TextButton.icon(
+                  onPressed: () => widget.onAddForDate!(_selectedDate),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: const Text('Planejar', style: TextStyle(fontSize: 13)),
+                ),
             ],
           ),
         ),
@@ -334,10 +335,10 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
         else
           ...selectedDayItems.map((item) => PlannerItemCard(
                 item: item,
-                onEdit: () => widget.onEditItem(item),
-                onDelete: () => widget.onDeleteItem(item),
-                onMoveToWishlist: () => widget.onMoveToWishlist(item),
-                onMarkFinished: () => widget.onMarkFinished(item),
+                onEdit: widget.onEditItem != null ? () => widget.onEditItem!(item) : () {},
+                onDelete: widget.onDeleteItem != null ? () => widget.onDeleteItem!(item) : () {},
+                onMoveToWishlist: widget.onMoveToWishlist != null ? () => widget.onMoveToWishlist!(item) : null,
+                onMarkFinished: widget.onMarkFinished != null ? () => widget.onMarkFinished!(item) : null,
               )),
       ],
     );
