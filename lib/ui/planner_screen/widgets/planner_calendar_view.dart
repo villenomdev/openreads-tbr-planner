@@ -259,7 +259,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                                           borderRadius: BorderRadius.circular(3),
                                         ),
                                         child: Text(
-                                          item.title,
+                                          item.status == 'finished' ? '✓ ${item.title}' : item.title,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
