@@ -1,8 +1,10 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:openreads/core/themes/app_theme.dart';
 import 'package:openreads/database/database_controler.dart';
 import 'package:openreads/generated/locale_keys.g.dart';
+import 'package:openreads/main.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/planner_item.dart';
 
@@ -40,8 +42,6 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
   List<Book> _userBooks = [];
   bool _isLoadingBooks = false;
 
-  final DateFormat _dateFormat = DateFormat('yyyy-MM-dd');
-
   @override
   void initState() {
     super.initState();
@@ -59,7 +59,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     _tagsController = TextEditingController(text: item?.tags ?? '');
     _noteController = TextEditingController(text: item?.note ?? '');
 
-    _startDate = widget.initialStartDate ?? item?.plannedStartDate ?? DateTime.now();
+    _startDate = widget.initialStartDate ?? item?.plannedStartDate ?? (widget.isPlanningFromWishlist ? DateTime.now() : null);
     _endDate = item?.plannedEndDate;
     _selectedBookId = item?.bookId;
 
@@ -118,41 +118,29 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
       return;
     }
 
-    final daysNeeded = (total / daily).ceil();
+    final durationDays = (total / daily).ceil();
     setState(() {
-      _endDate = _startDate!.add(Duration(days: daysNeeded > 0 ? daysNeeded - 1 : 0));
+      _endDate = _startDate!.add(Duration(days: durationDays > 0 ? durationDays - 1 : 0));
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Término calculado: ${_dateFormat.format(_endDate!)} ($daysNeeded dias de leitura)'),
+        content: Text('Término calculado: ${dateFormat.format(_endDate!)} ($durationDays dias)'),
       ),
     );
   }
 
   void _keepDuration() {
-    final original = widget.item;
-    if (original?.plannedStartDate == null || original?.plannedEndDate == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não é possível manter duração: o item não possuía datas válidas anteriores.')),
-      );
-      return;
-    }
-
+    if (widget.item?.plannedStartDate == null || widget.item?.plannedEndDate == null) return;
     if (_startDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Defina a nova data de início para manter a duração.')),
+        const SnackBar(content: Text('Defina uma nova data de início primeiro.')),
       );
       return;
     }
 
-    final originalDuration = original!.plannedEndDate!.difference(original.plannedStartDate!).inDays;
-    if (originalDuration < 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('A duração original era inválida.')),
-      );
-      return;
-    }
+    final originalDuration = widget.item!.plannedEndDate!.difference(widget.item!.plannedStartDate!).inDays;
+    if (originalDuration < 0) return;
 
     setState(() {
       _endDate = _startDate!.add(Duration(days: originalDuration));
@@ -160,7 +148,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Duração mantida: ${originalDuration + 1} dias (Término: ${_dateFormat.format(_endDate!)})'),
+        content: Text('Duração mantida: ${originalDuration + 1} dias (Término: ${dateFormat.format(_endDate!)})'),
       ),
     );
   }
@@ -212,7 +200,9 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
       bookId: _selectedBookId,
       title: _titleController.text.trim(),
       author: _authorController.text.trim().isNotEmpty ? _authorController.text.trim() : null,
-      status: isPlanned ? 'planned' : 'wishlist',
+      status: widget.item?.status == 'finished'
+          ? 'finished'
+          : (isPlanned ? 'planned' : 'wishlist'),
       priority: int.tryParse(_priorityController.text) ?? 0,
       note: _noteController.text.trim().isNotEmpty ? _noteController.text.trim() : null,
       plannedStartDate: isPlanned ? _startDate : null,
@@ -226,13 +216,29 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     Navigator.of(context).pop(item);
   }
 
+  Widget _buildStyledField({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+  }) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(cornerRadius),
+        border: Border.all(color: dividerColor),
+      ),
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final canKeepDuration = widget.item?.plannedStartDate != null && widget.item?.plannedEndDate != null;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(cornerRadius)),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 500, maxHeight: 680),
         padding: const EdgeInsets.all(20),
@@ -243,95 +249,120 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
             children: [
               Row(
                 children: [
-                  const FaIcon(FontAwesomeIcons.calendarCheck, size: 20),
+                  FaIcon(
+                    FontAwesomeIcons.calendarCheck,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       widget.item == null
-                          ? 'Adicionar ao Planejador'
-                          : (widget.isPlanningFromWishlist ? 'Planejar Leitura' : 'Editar Planejamento'),
+                          ? 'Novo plano'
+                          : (widget.isPlanningFromWishlist ? 'Planejar leitura' : 'Editar plano'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-              const Divider(),
+              const SizedBox(height: 12),
               Expanded(
                 child: ListView(
                   children: [
                     if (_userBooks.isNotEmpty) ...[
-                      DropdownButtonFormField<int>(
-                        value: _selectedBookId,
-                        decoration: const InputDecoration(
-                          labelText: 'Vincular livro do Openreads (opcional)',
-                          prefixIcon: Icon(Icons.book_outlined),
-                          border: OutlineInputBorder(),
-                        ),
-                        isExpanded: true,
-                        items: [
-                          const DropdownMenuItem<int>(
-                            value: null,
-                            child: Text('Nenhum (Entrada manual)'),
-                          ),
-                          ..._userBooks.map(
-                            (b) => DropdownMenuItem<int>(
-                              value: b.id,
-                              child: Text(
-                                '${b.title}${b.author.isNotEmpty ? " — ${b.author}" : ""}',
-                                overflow: TextOverflow.ellipsis,
+                      _buildStyledField(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            value: _selectedBookId,
+                            isExpanded: true,
+                            hint: const Text('Escolher livro do OpenReads (opcional)', style: TextStyle(fontSize: 13)),
+                            items: [
+                              const DropdownMenuItem<int>(
+                                value: null,
+                                child: Text('Nenhum (Entrada manual)', style: TextStyle(fontSize: 13)),
                               ),
-                            ),
+                              ..._userBooks.map(
+                                (b) => DropdownMenuItem<int>(
+                                  value: b.id,
+                                  child: Text(
+                                    '${b.title}${b.author.isNotEmpty ? " — ${b.author}" : ""}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            onChanged: (bookId) {
+                              if (bookId == null) {
+                                setState(() => _selectedBookId = null);
+                              } else {
+                                final b = _userBooks.firstWhere((element) => element.id == bookId);
+                                _onBookSelected(b);
+                              }
+                            },
                           ),
-                        ],
-                        onChanged: (bookId) {
-                          if (bookId == null) {
-                            setState(() => _selectedBookId = null);
-                          } else {
-                            final b = _userBooks.firstWhere((element) => element.id == bookId);
-                            _onBookSelected(b);
-                          }
-                        },
+                        ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                     ],
-                    TextFormField(
-                      controller: _titleController,
-                      decoration: const InputDecoration(
-                        labelText: 'Título do livro *',
-                        prefixIcon: Icon(Icons.title),
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (value) => (value == null || value.trim().isEmpty) ? 'Informe o título' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _authorController,
-                      decoration: const InputDecoration(
-                        labelText: 'Autor',
-                        prefixIcon: Icon(Icons.person_outline),
-                        border: OutlineInputBorder(),
+                    _buildStyledField(
+                      child: TextFormField(
+                        controller: _titleController,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          labelText: 'Título *',
+                          labelStyle: TextStyle(fontSize: 13),
+                          isDense: true,
+                        ),
+                        validator: (value) => (value == null || value.trim().isEmpty) ? 'O título é obrigatório.' : null,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    _buildStyledField(
+                      child: TextFormField(
+                        controller: _authorController,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          labelText: 'Autor',
+                          labelStyle: TextStyle(fontSize: 13),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
                           child: InkWell(
+                            borderRadius: BorderRadius.circular(cornerRadius),
                             onTap: () => _selectDate(isStart: true),
-                            borderRadius: BorderRadius.circular(8),
-                            child: InputDecorator(
-                              decoration: const InputDecoration(
-                                labelText: 'Data Início',
-                                prefixIcon: Icon(Icons.calendar_today, size: 18),
-                                border: OutlineInputBorder(),
-                              ),
-                              child: Text(
-                                _startDate != null ? _dateFormat.format(_startDate!) : 'Definir início',
-                                style: const TextStyle(fontSize: 13),
+                            child: _buildStyledField(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.calendar_today_outlined, size: 16, color: theme.colorScheme.primary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _startDate != null ? dateFormat.format(_startDate!) : 'Data de início',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: _startDate != null ? null : theme.colorScheme.onSurface.withOpacity(0.5),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (_startDate != null)
+                                    GestureDetector(
+                                      onTap: () => setState(() => _startDate = null),
+                                      child: const Icon(Icons.close, size: 16),
+                                    ),
+                                ],
                               ),
                             ),
                           ),
@@ -339,44 +370,65 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: InkWell(
+                            borderRadius: BorderRadius.circular(cornerRadius),
                             onTap: () => _selectDate(isStart: false),
-                            borderRadius: BorderRadius.circular(8),
-                            child: InputDecorator(
-                              decoration: const InputDecoration(
-                                labelText: 'Data Término',
-                                prefixIcon: Icon(Icons.event, size: 18),
-                                border: OutlineInputBorder(),
-                              ),
-                              child: Text(
-                                _endDate != null ? _dateFormat.format(_endDate!) : 'Definir fim',
-                                style: const TextStyle(fontSize: 13),
+                            child: _buildStyledField(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.event_outlined, size: 16, color: theme.colorScheme.primary),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      _endDate != null ? dateFormat.format(_endDate!) : 'Data de fim',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: _endDate != null ? null : theme.colorScheme.onSurface.withOpacity(0.5),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (_endDate != null)
+                                    GestureDetector(
+                                      onTap: () => setState(() => _endDate = null),
+                                      child: const Icon(Icons.close, size: 16),
+                                    ),
+                                ],
                               ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(
-                          child: TextFormField(
-                            controller: _totalPagesController,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Total páginas',
-                              border: OutlineInputBorder(),
+                          child: _buildStyledField(
+                            child: TextFormField(
+                              controller: _totalPagesController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                labelText: 'Total de páginas',
+                                labelStyle: TextStyle(fontSize: 13),
+                                isDense: true,
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: TextFormField(
-                            controller: _dailyPagesController,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Págs. por dia',
-                              border: OutlineInputBorder(),
+                          child: _buildStyledField(
+                            child: TextFormField(
+                              controller: _dailyPagesController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                labelText: 'Páginas por dia',
+                                labelStyle: TextStyle(fontSize: 13),
+                                isDense: true,
+                              ),
                             ),
                           ),
                         ),
@@ -387,62 +439,71 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        OutlinedButton.icon(
+                        TextButton.icon(
                           onPressed: _calculateEndDate,
                           icon: const Icon(Icons.calculate_outlined, size: 16),
-                          label: const Text('Calcular término', style: TextStyle(fontSize: 12)),
+                          label: const Text('Calcular data de fim', style: TextStyle(fontSize: 12)),
                         ),
                         if (canKeepDuration)
-                          OutlinedButton.icon(
+                          TextButton.icon(
                             onPressed: _keepDuration,
-                            icon: const Icon(Icons.timelapse, size: 16),
+                            icon: const Icon(Icons.timelapse_outlined, size: 16),
                             label: const Text('Manter duração', style: TextStyle(fontSize: 12)),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
                           flex: 1,
-                          child: TextFormField(
-                            controller: _priorityController,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Prioridade',
-                              prefixIcon: Icon(Icons.sort),
-                              border: OutlineInputBorder(),
+                          child: _buildStyledField(
+                            child: TextFormField(
+                              controller: _priorityController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                labelText: 'Prioridade',
+                                labelStyle: TextStyle(fontSize: 13),
+                                isDense: true,
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           flex: 2,
-                          child: TextFormField(
-                            controller: _tagsController,
-                            decoration: const InputDecoration(
-                              labelText: 'Tags (separadas por vírgula)',
-                              prefixIcon: Icon(Icons.tag),
-                              border: OutlineInputBorder(),
+                          child: _buildStyledField(
+                            child: TextFormField(
+                              controller: _tagsController,
+                              decoration: const InputDecoration(
+                                border: InputBorder.none,
+                                labelText: 'Tags (vírgula)',
+                                labelStyle: TextStyle(fontSize: 13),
+                                isDense: true,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _noteController,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Anotações / Objetivo',
-                        prefixIcon: Icon(Icons.note_alt_outlined),
-                        border: OutlineInputBorder(),
+                    const SizedBox(height: 10),
+                    _buildStyledField(
+                      child: TextFormField(
+                        controller: _noteController,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          border: InputBorder.none,
+                          labelText: 'Anotações / Objetivo',
+                          labelStyle: TextStyle(fontSize: 13),
+                          isDense: true,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -451,7 +512,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                     child: Text(LocaleKeys.cancel.tr()),
                   ),
                   const SizedBox(width: 8),
-                  ElevatedButton(
+                  FilledButton(
                     onPressed: _save,
                     child: Text(LocaleKeys.save.tr()),
                   ),

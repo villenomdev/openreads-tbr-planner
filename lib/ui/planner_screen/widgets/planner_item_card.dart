@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:openreads/core/themes/app_theme.dart';
+import 'package:openreads/main.dart';
 import 'package:openreads/model/planner_item.dart';
 
 class PlannerItemCard extends StatelessWidget {
@@ -24,253 +26,314 @@ class PlannerItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dateFormat = DateFormat('dd/MM/yyyy');
-
     final isOverdue = item.isOverdue;
     final isToday = item.isTodayActive;
 
     Color? cardColor;
     if (isOverdue) {
-      cardColor = theme.colorScheme.errorContainer.withOpacity(0.35);
+      cardColor = theme.colorScheme.errorContainer.withOpacity(0.2);
     } else if (isToday) {
-      cardColor = theme.colorScheme.primaryContainer.withOpacity(0.35);
+      cardColor = theme.colorScheme.primaryContainer.withOpacity(0.2);
     }
 
-    return Card(
-      elevation: 0,
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isToday
-              ? theme.colorScheme.primary
-              : isOverdue
-                  ? theme.colorScheme.error
-                  : theme.dividerColor.withOpacity(0.2),
-          width: isToday || isOverdue ? 1.5 : 1,
+    final coverFile = item.bookId != null
+        ? File('${appDocumentsDirectory.path}/${item.bookId}.jpg')
+        : null;
+    final hasCover = coverFile != null && coverFile.existsSync();
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+      child: Card(
+        color: cardColor,
+        shadowColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+            color: isToday
+                ? theme.colorScheme.primary.withOpacity(0.6)
+                : isOverdue
+                    ? theme.colorScheme.error.withOpacity(0.6)
+                    : dividerColor,
+            width: isToday || isOverdue ? 1.5 : 1,
+          ),
+          borderRadius: BorderRadius.circular(cornerRadius),
         ),
-      ),
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          if (isOverdue) ...[
-                            Icon(Icons.warning_amber_rounded, color: theme.colorScheme.error, size: 18),
-                            const SizedBox(width: 4),
-                          ],
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: isOverdue ? theme.colorScheme.error : null,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(cornerRadius),
+          child: InkWell(
+            onTap: onEdit,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (hasCover)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12),
+                      child: SizedBox(
+                        width: 65,
+                        height: 65 * 1.5,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: Image.file(
+                            coverFile,
+                            width: 65,
+                            height: 65 * 1.5,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                softWrap: true,
+                                overflow: TextOverflow.clip,
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
+                            ),
+                            SizedBox(
+                              width: 28,
+                              height: 28,
+                              child: PopupMenuButton<String>(
+                                padding: EdgeInsets.zero,
+                                icon: Icon(
+                                  Icons.more_vert,
+                                  size: 20,
+                                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                ),
+                                onSelected: (val) {
+                                  switch (val) {
+                                    case 'edit':
+                                      onEdit();
+                                      break;
+                                    case 'plan':
+                                      onPlan?.call();
+                                      break;
+                                    case 'wishlist':
+                                      onMoveToWishlist?.call();
+                                      break;
+                                    case 'finish':
+                                      onMarkFinished?.call();
+                                      break;
+                                    case 'delete':
+                                      onDelete();
+                                      break;
+                                  }
+                                },
+                                itemBuilder: (context) => [
+                                  const PopupMenuItem(
+                                    value: 'edit',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.edit_outlined, size: 18),
+                                        SizedBox(width: 10),
+                                        Text('Editar'),
+                                      ],
+                                    ),
+                                  ),
+                                  if (onPlan != null)
+                                    const PopupMenuItem(
+                                      value: 'plan',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.calendar_month_outlined, size: 18),
+                                          SizedBox(width: 10),
+                                          Text('Planejar datas'),
+                                        ],
+                                      ),
+                                    ),
+                                  if (onMoveToWishlist != null)
+                                    const PopupMenuItem(
+                                      value: 'wishlist',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.bookmark_outline, size: 18),
+                                          SizedBox(width: 10),
+                                          Text('Mover para a wishlist'),
+                                        ],
+                                      ),
+                                    ),
+                                  if (onMarkFinished != null)
+                                    const PopupMenuItem(
+                                      value: 'finish',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.check_circle_outline, size: 18),
+                                          SizedBox(width: 10),
+                                          Text('Mover para concluídos'),
+                                        ],
+                                      ),
+                                    ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                        SizedBox(width: 10),
+                                        Text('Excluir', style: TextStyle(color: Colors.red)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (item.author != null && item.author!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            item.author!,
+                            softWrap: true,
+                            overflow: TextOverflow.clip,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: theme.colorScheme.onSurface.withOpacity(0.8),
                             ),
                           ),
                         ],
-                      ),
-                      if (item.author != null && item.author!.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          item.author!,
-                          style: TextStyle(fontSize: 14, color: theme.textTheme.bodyMedium?.color?.withOpacity(0.75)),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20),
-                  onSelected: (val) {
-                    switch (val) {
-                      case 'edit':
-                        onEdit();
-                        break;
-                      case 'plan':
-                        onPlan?.call();
-                        break;
-                      case 'wishlist':
-                        onMoveToWishlist?.call();
-                        break;
-                      case 'finish':
-                        onMarkFinished?.call();
-                        break;
-                      case 'delete':
-                        onDelete();
-                        break;
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined, size: 18),
-                          SizedBox(width: 8),
-                          Text('Editar'),
+                        const SizedBox(height: 6),
+                        if (item.plannedStartDate != null || (item.totalPages != null && item.totalPages! > 0)) ...[
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (item.plannedStartDate != null && item.plannedEndDate != null)
+                                Text(
+                                  '${dateFormat.format(item.plannedStartDate!)} - ${dateFormat.format(item.plannedEndDate!)} (${item.durationDays}d)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface.withOpacity(0.7),
+                                  ),
+                                ),
+                              if (item.dailyPages != null && item.dailyPages! > 0) ...[
+                                if (item.plannedStartDate != null)
+                                  Text(
+                                    ' • ',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: theme.colorScheme.onSurface.withOpacity(0.4),
+                                    ),
+                                  ),
+                                Text(
+                                  '${item.dailyPages} págs/dia',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface.withOpacity(0.7),
+                                  ),
+                                ),
+                              ],
+                              if (item.totalPages != null && item.totalPages! > 0)
+                                Text(
+                                  ' (${item.totalPages} págs)',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: theme.colorScheme.onSurface.withOpacity(0.5),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
-                      ),
-                    ),
-                    if (onPlan != null)
-                      const PopupMenuItem(
-                        value: 'plan',
-                        child: Row(
-                          children: [
-                            Icon(Icons.calendar_month, size: 18),
-                            SizedBox(width: 8),
-                            Text('Planejar datas'),
-                          ],
-                        ),
-                      ),
-                    if (onMoveToWishlist != null)
-                      const PopupMenuItem(
-                        value: 'wishlist',
-                        child: Row(
-                          children: [
-                            Icon(Icons.bookmark_outline, size: 18),
-                            SizedBox(width: 8),
-                            Text('Mover para a wishlist'),
-                          ],
-                        ),
-                      ),
-                    if (onMarkFinished != null)
-                      const PopupMenuItem(
-                        value: 'finish',
-                        child: Row(
-                          children: [
-                            Icon(Icons.check_circle_outline, size: 18),
-                            SizedBox(width: 8),
-                            Text('Mover para concluídos'),
-                          ],
-                        ),
-                      ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                          SizedBox(width: 8),
-                          Text('Excluir', style: TextStyle(color: Colors.red)),
+                        if (isToday || isOverdue || item.priority > 0) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              if (isToday)
+                                Container(
+                                  margin: const EdgeInsets.only(right: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(cornerRadius / 2),
+                                    border: Border.all(
+                                      color: theme.colorScheme.primary,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Lendo hoje',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              if (isOverdue)
+                                Container(
+                                  margin: const EdgeInsets.only(right: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.error.withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(cornerRadius / 2),
+                                    border: Border.all(
+                                      color: theme.colorScheme.error,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Atrasado',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: theme.colorScheme.error,
+                                    ),
+                                  ),
+                                ),
+                              if (item.priority > 0)
+                                Text(
+                                  'Prioridade: ${item.priority}',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                if (isToday)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Lendo hoje',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: theme.colorScheme.onPrimary),
-                    ),
-                  ),
-                if (isOverdue)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.error,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Atrasado',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: theme.colorScheme.onError),
-                    ),
-                  ),
-                if (item.priority > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceVariant,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Prioridade ${item.priority}',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-                if (item.plannedStartDate != null && item.plannedEndDate != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceVariant.withOpacity(0.6),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.date_range, size: 13),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${dateFormat.format(item.plannedStartDate!)} - ${dateFormat.format(item.plannedEndDate!)} (${item.durationDays}d)',
-                          style: const TextStyle(fontSize: 11),
-                        ),
+                        if (item.tags != null && item.tags!.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: item.tags!
+                                .split(item.tags!.contains('|||||') ? '|||||' : ',')
+                                .map((t) => t.trim())
+                                .where((t) => t.isNotEmpty)
+                                .map(
+                                  (tag) => FilterChip(
+                                    backgroundColor: theme.colorScheme.secondary,
+                                    padding: const EdgeInsets.all(4),
+                                    side: BorderSide(color: dividerColor, width: 1),
+                                    label: Text(
+                                      tag,
+                                      style: TextStyle(
+                                        color: theme.colorScheme.onSecondary,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    onSelected: (_) {},
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                if (item.dailyPages != null && item.dailyPages! > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceVariant.withOpacity(0.6),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${item.dailyPages} págs/dia',
-                      style: const TextStyle(fontSize: 11),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
-            if (item.tags != null && item.tags!.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 4,
-                children: item.tags!
-                    .split(',')
-                    .map((t) => t.trim())
-                    .where((t) => t.isNotEmpty)
-                    .map(
-                      (tag) => Text(
-                        '#$tag',
-                        style: TextStyle(fontSize: 12, color: theme.colorScheme.primary),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-            if (item.note != null && item.note!.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                item.note!,
-                style: TextStyle(fontSize: 12, fontStyle: FontStyle.italic, color: theme.textTheme.bodySmall?.color),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

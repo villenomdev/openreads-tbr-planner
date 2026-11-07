@@ -79,7 +79,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Excluir item'),
+        title: const Text('Excluir plano'),
         content: Text('Deseja excluir "${item.title}" do planejador?'),
         actions: [
           TextButton(
@@ -107,7 +107,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
       _loadItems();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${item.title}" movido para a Lista de Desejos.')),
+          SnackBar(content: Text('"${item.title}" movido para a wishlist.')),
         );
       }
     }
@@ -125,84 +125,50 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
     }
   }
 
+  Widget _buildEmptyState(String text) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(50),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            letterSpacing: 1.5,
+            fontSize: 16,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
           'Planejador',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
+        centerTitle: true,
         bottom: TabBar(
           controller: _tabController,
-          isScrollable: true,
-          tabs: [
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Planejados'),
-                  if (_plannedItems.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    CircleAvatar(
-                      radius: 9,
-                      backgroundColor: Theme.of(context).colorScheme.primary,
-                      child: Text(
-                        '${_plannedItems.length}',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Wishlist'),
-                  if (_wishlistItems.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    CircleAvatar(
-                      radius: 9,
-                      backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
-                      child: Text(
-                        '${_wishlistItems.length}',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            const Tab(text: 'Calendário'),
-            Tab(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Concluídos'),
-                  if (_finishedItems.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    CircleAvatar(
-                      radius: 9,
-                      backgroundColor: Colors.green.shade600,
-                      child: Text(
-                        '${_finishedItems.length}',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          indicatorColor: theme.colorScheme.primary,
+          labelColor: theme.colorScheme.primary,
+          unselectedLabelColor: theme.colorScheme.onSurface.withOpacity(0.6),
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+          tabs: const [
+            Tab(text: 'Planejados'),
+            Tab(text: 'Wishlist'),
+            Tab(text: 'Calendário'),
+            Tab(text: 'Concluídos'),
           ],
         ),
       ),
       floatingActionButton: FloatingActionButton(
+        key: const ValueKey('tbr-add'),
         onPressed: () => _openPlanDialog(),
         child: const FaIcon(FontAwesomeIcons.plus),
       ),
@@ -213,32 +179,11 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
               children: [
                 // Tab 1: Planned
                 _plannedItems.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.event_note, size: 64, color: Theme.of(context).dividerColor),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Nenhuma leitura planejada',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Defina metas com datas de início e término ou converta itens da Wishlist.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 14),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
+                    ? _buildEmptyState('Nada planejado ainda.\nToque em + para planejar um livro com datas.')
                     : RefreshIndicator(
                         onRefresh: _loadItems,
                         child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
                           itemCount: _plannedItems.length,
                           itemBuilder: (context, index) {
                             final item = _plannedItems[index];
@@ -253,34 +198,13 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                         ),
                       ),
 
-                // Tab 2: Wishlist (TBR)
+                // Tab 2: Wishlist
                 _wishlistItems.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.bookmark_border, size: 64, color: Theme.of(context).dividerColor),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Wishlist vazia',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Adicione aqui os livros que você pretende ler no futuro sem data definida.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 14),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
+                    ? _buildEmptyState('Sua wishlist está vazia.\nToque em + para adicionar um livro que você quer ler um dia.')
                     : RefreshIndicator(
                         onRefresh: _loadItems,
                         child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
                           itemCount: _wishlistItems.length,
                           itemBuilder: (context, index) {
                             final item = _wishlistItems[index];
@@ -311,34 +235,13 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                   ),
                 ),
 
-                // Tab 4: Finished
+                // Tab 4: Finished / Concluídos
                 _finishedItems.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.check_circle_outline, size: 64, color: Colors.green.shade400),
-                              const SizedBox(height: 16),
-                              const Text(
-                                'Nenhum livro concluído ainda',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Quando terminar uma leitura planejada, use a opção "Mover para concluídos".',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 14),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
+                    ? _buildEmptyState('Nenhum livro concluído ainda.\nToque em + para adicionar um livro que você já terminou.')
                     : RefreshIndicator(
                         onRefresh: _loadItems,
                         child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
                           itemCount: _finishedItems.length,
                           itemBuilder: (context, index) {
                             final item = _finishedItems[index];

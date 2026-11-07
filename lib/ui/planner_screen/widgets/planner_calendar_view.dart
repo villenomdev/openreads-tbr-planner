@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:openreads/core/themes/app_theme.dart';
+import 'package:openreads/main.dart';
 import 'package:openreads/model/planner_item.dart';
 import 'package:openreads/ui/planner_screen/widgets/planner_item_card.dart';
 
@@ -83,6 +85,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
     final weekDayNames = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Month navigation header
         Padding(
@@ -96,7 +99,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
               ),
               Text(
                 monthFormat.format(_currentMonth).toUpperCase(),
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.5),
               ),
               IconButton(
                 icon: const Icon(Icons.chevron_right),
@@ -127,7 +130,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                 .toList(),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
 
         // Calendar grid
         Padding(
@@ -135,7 +138,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: 42, // 6 weeks * 7 days
+            itemCount: 42,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
               childAspectRatio: 1.15,
@@ -158,18 +161,18 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                     _selectedDate = dayDate;
                   });
                 },
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(cornerRadius / 2),
                 child: Container(
                   margin: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     color: isSelected
                         ? theme.colorScheme.primary.withOpacity(0.2)
-                        : (isToday ? theme.colorScheme.primaryContainer.withOpacity(0.15) : null),
-                    borderRadius: BorderRadius.circular(8),
+                        : (isToday ? theme.colorScheme.primaryContainer.withOpacity(0.2) : null),
+                    borderRadius: BorderRadius.circular(cornerRadius / 2),
                     border: Border.all(
                       color: isSelected
                           ? theme.colorScheme.primary
-                          : (isToday ? theme.colorScheme.primary.withOpacity(0.5) : Colors.transparent),
+                          : (isToday ? theme.colorScheme.primary.withOpacity(0.6) : Colors.transparent),
                       width: 1.5,
                     ),
                   ),
@@ -215,22 +218,23 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
           ),
         ),
 
-        const Divider(height: 20),
+        const SizedBox(height: 10),
+        Divider(color: dividerColor, height: 1),
 
         // Day details and action
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Planos em ${DateFormat('dd/MM/yyyy').format(_selectedDate)} (${selectedDayItems.length})',
+                'Planos em ${dateFormat.format(_selectedDate)} (${selectedDayItems.length})',
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
               TextButton.icon(
                 onPressed: () => widget.onAddForDate(_selectedDate),
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Planejar'),
+                label: const Text('Planejar', style: TextStyle(fontSize: 13)),
               ),
             ],
           ),
@@ -239,10 +243,15 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
         // Scheduled books for selected day
         if (selectedDayItems.isEmpty)
           Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Nenhum livro planejado para este dia.',
-              style: TextStyle(fontSize: 13, color: theme.textTheme.bodySmall?.color),
+            padding: const EdgeInsets.all(28),
+            child: Center(
+              child: Text(
+                'Nenhum livro planejado para este dia.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
             ),
           )
         else
