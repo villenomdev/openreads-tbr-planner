@@ -109,13 +109,24 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
   List<PlannerItem> _getItemsForDay(DateTime date) {
     final d = DateTime(date.year, date.month, date.day);
     final allItems = [...widget.plannedItems, ...widget.finishedItems];
-    return allItems.where((item) {
+    final Map<String, PlannerItem> uniqueItems = {};
+    for (final item in allItems) {
+      final key = item.id != null && item.id! > 0
+          ? 'id_${item.id}'
+          : '${item.title.trim().toLowerCase()}_${item.status}';
+      uniqueItems[key] = item;
+    }
+
+    return uniqueItems.values.where((item) {
       final startRaw = item.plannedStartDate ?? item.plannedEndDate;
       if (startRaw == null) return false;
       final start = DateTime(startRaw.year, startRaw.month, startRaw.day);
       final endRaw = item.plannedEndDate ?? item.plannedStartDate ?? startRaw;
       final end = DateTime(endRaw.year, endRaw.month, endRaw.day);
-      return !d.isBefore(start) && !d.isAfter(end);
+
+      final realStart = start.isBefore(end) ? start : end;
+      final realEnd = start.isBefore(end) ? end : start;
+      return !d.isBefore(realStart) && !d.isAfter(realEnd);
     }).toList();
   }
 
@@ -284,8 +295,8 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    ...itemsOnDay.take(2).map((item) {
-                                      final color = _spanColors[(item.id ?? item.title.hashCode) % _spanColors.length];
+                                    ...itemsOnDay.take(3).map((item) {
+                                      final color = _spanColors[(item.title.trim().toLowerCase().hashCode.abs()) % _spanColors.length];
                                       return Container(
                                         margin: const EdgeInsets.only(bottom: 2),
                                         padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
@@ -306,11 +317,11 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                                         ),
                                       );
                                     }),
-                                    if (itemsOnDay.length > 2)
+                                    if (itemsOnDay.length > 3)
                                       Padding(
                                         padding: const EdgeInsets.only(left: 2),
                                         child: Text(
-                                          '+${itemsOnDay.length - 2} mais',
+                                          '+${itemsOnDay.length - 3} mais',
                                           style: TextStyle(
                                             fontSize: 8,
                                             fontWeight: FontWeight.bold,

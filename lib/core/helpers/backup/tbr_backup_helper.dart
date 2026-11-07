@@ -331,23 +331,6 @@ class TbrBackupHelper {
         }
       }
 
-      DateTime? parseTbrDate(dynamic val) {
-        if (val == null) return null;
-        if (val is int) {
-          return val > 10000000000
-              ? DateTime.fromMillisecondsSinceEpoch(val)
-              : DateTime.fromMillisecondsSinceEpoch(val * 1000);
-        }
-        final s = val.toString().trim();
-        final asInt = int.tryParse(s);
-        if (asInt != null && asInt > 100000) {
-          return asInt > 10000000000
-              ? DateTime.fromMillisecondsSinceEpoch(asInt)
-              : DateTime.fromMillisecondsSinceEpoch(asInt * 1000);
-        }
-        return DateTime.tryParse(s);
-      }
-
       int count = 0;
       final plannerController = PlannerController();
 
@@ -356,32 +339,7 @@ class TbrBackupHelper {
         for (final row in rows) {
           final item = PlannerItem.fromMap(row);
           if (item.title.trim().isEmpty) continue;
-
-          DateTime? start = item.plannedStartDate;
-          DateTime? end = item.plannedEndDate;
-          if (start == null && end == null) {
-            if (item.status == 'planned' || item.status == 'finished') {
-              start = item.updatedAt;
-              end = item.updatedAt;
-            }
-          } else {
-            start = start ?? end;
-            end = end ?? start;
-          }
-
-          await plannerController.createPlannerItem(PlannerItem(
-            bookId: item.bookId,
-            title: item.title,
-            author: item.author,
-            status: item.status,
-            priority: item.priority,
-            note: item.note,
-            plannedStartDate: start,
-            plannedEndDate: end,
-            dailyPages: item.dailyPages,
-            totalPages: item.totalPages,
-            tags: item.tags,
-          ));
+          await plannerController.upsertPlannerItem(item);
           count++;
         }
       } else if (tbrTableName != null) {
@@ -407,93 +365,45 @@ class TbrBackupHelper {
 
         final rows = await importDb.query(tbrTableName);
         for (final row in rows) {
-          final title = row['title']?.toString() ?? '';
-          if (title.trim().isEmpty) continue;
-
-          final author = row['author']?.toString();
-          String status = row['status']?.toString() ?? 'wishlist';
-          if (status == 'started' || status == 'paused') {
-            status = 'planned';
-          }
-
-          final priority = (row['priority'] is int) ? (row['priority'] as int) : 0;
-          final note = row['note']?.toString();
-
-          final createdDate = parseTbrDate(row['created_at']);
-          final updatedDate = parseTbrDate(row['updated_at']);
-
-          DateTime? startDate = parseTbrDate(row['planned_start_date'] ?? row['actual_start_date']);
-          DateTime? endDate = parseTbrDate(row['planned_end_date'] ?? row['actual_end_date']);
-
-          if (startDate == null && endDate == null) {
-            final fallbackDate = updatedDate ?? createdDate;
-            if (status == 'planned' || status == 'finished') {
-              startDate = fallbackDate;
-              endDate = fallbackDate;
-            }
-          } else {
-            startDate = startDate ?? endDate;
-            endDate = endDate ?? startDate;
-          }
-
-          if (status == 'wishlist' && (startDate != null || endDate != null)) {
-            status = 'planned';
-          }
+          final item = PlannerItem.fromMap(row);
+          if (item.title.trim().isEmpty) continue;
 
           final itemId = row['id'] as int?;
-          String? tagsStr;
           if (itemId != null && itemTagsMap.containsKey(itemId)) {
-            tagsStr = itemTagsMap[itemId]!.join(', ');
+            item.tags = itemTagsMap[itemId]!.join(', ');
           }
 
-          await plannerController.createPlannerItem(PlannerItem(
-            title: title,
-            author: author,
-            status: status,
-            priority: priority,
-            note: note,
-            plannedStartDate: startDate,
-            plannedEndDate: endDate,
-            tags: tagsStr,
-          ));
+          if (item.status == 'wishlist' && (item.plannedStartDate != null || item.plannedEndDate != null)) {
+            item.status = 'planned';
+          }
+
+          await plannerController.upsertPlannerItem(item);
           count++;
         }
       } else if (booksTableName != null || genericTableWithTitle != null) {
         final target = booksTableName ?? genericTableWithTitle!;
         final rows = await importDb.query(target);
         for (final row in rows) {
-          final title = row['title']?.toString() ?? '';
-          if (title.trim().isEmpty) continue;
+          final item = PlannerItem.fromMap(row);
+          if (item.title.trim().isEmpty) continue;
 
-          final author = row['author']?.toString();
-          final note = row['notes']?.toString() ?? row['note']?.toString();
-          final tags = row['tags']?.toString();
-          final pages = row['pages'] as int? ?? row['total_pages'] as int?;
-
-          String status = 'wishlist';
-          final rawStatus = row['status'];
-          if (rawStatus == 0 || rawStatus == '0' || rawStatus == 'read' || rawStatus == 'finished') {
-            status = 'finished';
-          } else if (rawStatus == 1 || rawStatus == '1' || rawStatus == 'inProgress' || rawStatus == 'planned') {
-            status = 'planned';
-          } else if (rawStatus == 2 || rawStatus == '2' || rawStatus == 'forLater' || rawStatus == 'wishlist') {
-            status = 'wishlist';
-          } else if (rawStatus == 3 || rawStatus == '3' || rawStatus == 'unfinished' || rawStatus == 'abandoned') {
-            status = 'abandoned';
+          if (item.plannedStartDate == null && item.plannedEndDate == null && row['readings'] != null) {
+            final readingsStr = row['readings'].toString();
+            final parts = readingsStr.split('|');
+            if (parts.isNotEmpty && parts[0].trim().isNotEmpty) {
+              item.plannedStartDate = DateTime.tryParse(parts[0].trim());
+            }
+            if (parts.length > 1 && parts[1].trim().isNotEmpty) {
+              item.plannedEndDate = DateTime.tryParse(parts[1].trim());
+            }
+            if (item.plannedStartDate != null && item.plannedEndDate == null) {
+              item.plannedEndDate = item.plannedStartDate;
+            } else if (item.plannedStartDate == null && item.plannedEndDate != null) {
+              item.plannedStartDate = item.plannedEndDate;
+            }
           }
 
-          final bookId = row['id'] as int?;
-
-          await plannerController.createPlannerItem(PlannerItem(
-            bookId: bookId,
-            title: title,
-            author: author,
-            status: status,
-            priority: 0,
-            note: note,
-            totalPages: pages,
-            tags: tags,
-          ));
+          await plannerController.upsertPlannerItem(item);
           count++;
         }
       } else {

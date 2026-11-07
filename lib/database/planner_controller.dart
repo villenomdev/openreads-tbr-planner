@@ -41,6 +41,28 @@ class PlannerController {
     return await db.insert(tableName, item.toMap());
   }
 
+  Future<int> upsertPlannerItem(PlannerItem item) async {
+    final db = await _getDb();
+    final existing = await db.query(
+      tableName,
+      where: 'LOWER(title) = ?',
+      whereArgs: [item.title.trim().toLowerCase()],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      final existingId = existing.first['id'] as int;
+      await db.update(
+        tableName,
+        item.toMap(),
+        where: 'id = ?',
+        whereArgs: [existingId],
+      );
+      return existingId;
+    } else {
+      return await db.insert(tableName, item.toMap());
+    }
+  }
+
   Future<int> updatePlannerItem(PlannerItem item) async {
     final db = await _getDb();
     return await db.update(

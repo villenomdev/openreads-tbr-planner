@@ -53,39 +53,10 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
       }
 
       // 2. Carrega itens concluídos do planejador (se houver)
-      final finishedItems = await _plannerController.getFinishedItems();
-      for (final item in finishedItems) {
-        if (item.bookId != null && finishedBooksMap.containsKey(item.bookId!)) {
-          continue;
-        }
-        final syntheticBook = Book(
-          id: item.bookId ?? -(item.id ?? 1),
-          title: item.title,
-          author: item.author ?? '',
-          status: BookStatus.read,
-          pages: item.totalPages,
-          tags: item.tags,
-          notes: item.note,
-          readings: [
-            if (item.plannedStartDate != null || item.plannedEndDate != null)
-              Reading(
-                startDate: item.plannedStartDate,
-                finishDate: item.plannedEndDate ?? item.plannedStartDate,
-              ),
-          ],
-          dateAdded: item.createdAt,
-          dateModified: item.updatedAt,
-        );
-        if (syntheticBook.id != null) {
-          finishedBooksMap[syntheticBook.id!] = syntheticBook;
-        }
-      }
-
-      final List<Book> books = finishedBooksMap.values.toList();
-
-      // 3. Monta a lista de PlannerItem para renderizar os blocos no Calendário exclusivamente para leituras concluídas
+      final finishedItems = await _plannerController.getArchiveItems();
       final List<PlannerItem> calendarFinishedItems = [];
-      for (final book in books) {
+
+      for (final book in finishedBooksMap.values) {
         final finishedReadings = book.readings.where((r) => r.finishDate != null).toList();
         for (final reading in finishedReadings) {
           final finish = reading.finishDate!;
@@ -108,11 +79,11 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
         }
       }
 
-      // Adiciona itens do planejador que possuem datas e não estavam associados a um livro
+      // Adiciona itens concluídos do planejador que possuem datas
       for (final item in finishedItems) {
-        if (item.bookId == null && (item.plannedStartDate != null || item.plannedEndDate != null)) {
+        if (item.plannedStartDate != null || item.plannedEndDate != null) {
+          final start = item.plannedStartDate ?? item.plannedEndDate!;
           final finish = item.plannedEndDate ?? item.plannedStartDate!;
-          final start = item.plannedStartDate ?? finish;
           calendarFinishedItems.add(PlannerItem(
             id: item.id,
             bookId: item.bookId,
