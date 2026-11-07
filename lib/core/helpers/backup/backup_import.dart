@@ -36,46 +36,31 @@ class BackupImport {
       final archivePath = await BackupGeneral.openFilePicker(context);
       if (archivePath == null) return;
 
-      if (archivePath.contains('Openreads-4-')) {
-        // ignore: use_build_context_synchronously
-        await _restoreBackupVersion4(
-          context,
-          archivePath: archivePath,
-          tmpPath: tmpDir,
-        );
-      } else if (archivePath.contains('openreads_3_')) {
-        // ignore: use_build_context_synchronously
-        await _restoreBackupVersion3(
-          context,
-          archivePath: archivePath,
-          tmpPath: tmpDir,
-        );
-      } else {
-        // Because file name is not always possible to read
-        // backups v5 is recognized by the info.txt file
-        final bytes = File(archivePath).readAsBytesSync();
-        final infoFileVersion = _checkInfoFileVersion(bytes, tmpDir);
-        if (infoFileVersion == 5) {
-          // ignore: use_build_context_synchronously
-          await _restoreBackupVersion5(
-            context,
-            bytes,
-            tmpDir,
-          );
-        } else if (File('${tmpDir.path}/books.backup').existsSync()) {
-          // Fallback: valid books.backup archive
-          await _restoreBackupVersion5(context, bytes, tmpDir);
-        } else if (File('${tmpDir.path}/books.sql').existsSync()) {
-          // Fallback: valid v3 backup
-          await _restoreBackupVersion3(
-            context,
-            archivePath: archivePath,
-            tmpPath: tmpDir,
-          );
-        } else {
-          BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
-          return;
+      // Extract archive directly from disk to prevent OutOfMemoryError on large backups
+      extractFileToDisk(archivePath, tmpDir.path);
+
+      final infoFile = File('${tmpDir.path}/info.txt');
+      int? version;
+      if (infoFile.existsSync()) {
+        final lines = infoFile.readAsStringSync().split('\n');
+        for (var line in lines) {
+          line = line.trim();
+          if (line.toLowerCase().startsWith('backup version:')) {
+            final parts = line.split(':');
+            if (parts.length > 1) {
+              version = int.tryParse(parts[1].trim());
+            }
+          }
         }
+      }
+
+      if (version == 5 || File('${tmpDir.path}/books.backup').existsSync()) {
+        await _restoreBackupFromExtractedDir(context, tmpDir);
+      } else if (File('${tmpDir.path}/books.sql').existsSync()) {
+        await _restoreBackupVersion3Extracted(context, tmpDir);
+      } else {
+        BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
+        return;
       }
 
       BackupGeneral.showInfoSnackbar(LocaleKeys.restore_successfull.tr());
@@ -104,63 +89,71 @@ class BackupImport {
           return;
         }
 
-        final file = await safStream.readFileBytes(pickedFile.uri);
-
-        // Backups v3 and v4 are recognized by their file name
-        if (pickedFile.name.contains('Openreads-4-')) {
-          // ignore: use_build_context_synchronously
-          await _restoreBackupVersion4(
-            context,
-            archiveFile: file,
-            tmpPath: tmpDir,
-          );
-        } else if (pickedFile.name.contains('openreads_3_')) {
-          // ignore: use_build_context_synchronously
-          await _restoreBackupVersion3(
-            context,
-            archiveFile: file,
-            tmpPath: tmpDir,
-          );
-        } else {
-          // Because file name is not always possible to read
-          // backups v5 is recognized by the info.txt file
-          final infoFileVersion = _checkInfoFileVersion(file, tmpDir);
-          if (infoFileVersion == 5) {
-            // ignore: use_build_context_synchronously
-            await _restoreBackupVersion5(context, file, tmpDir);
-          } else if (File('${tmpDir.path}/books.backup').existsSync()) {
-            // Fallback: valid books.backup archive
-            await _restoreBackupVersion5(context, file, tmpDir);
-          } else if (File('${tmpDir.path}/books.sql').existsSync()) {
-            // Fallback: valid v3 backup
-            await _restoreBackupVersion3(
-              context,
-              archiveFile: file,
-              tmpPath: tmpDir,
-            );
-          } else {
-            BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
-            return;
+        // Stream file from SAF URI directly to a temporary file on disk.
+        // This avoids allocating 90MB+ directly into Dalvik heap memory (OutOfMemoryError).
+        final tempZipFile = File('${tmpDir.path}/temp_restore_archive.zip');
+        if (tempZipFile.existsSync()) {
+          tempZipFile.deleteSync();
+        }
+        final sink = tempZipFile.openWrite();
+        try {
+          final stream = await safStream.readFileStream(pickedFile.uri);
+          await for (final chunk in stream) {
+            sink.add(chunk);
           }
+        } finally {
+          await sink.flush();
+          await sink.close();
+        }
+
+        // Extract directly from disk into tmpDir
+        extractFileToDisk(tempZipFile.path, tmpDir.path);
+
+        try {
+          if (tempZipFile.existsSync()) {
+            tempZipFile.deleteSync();
+          }
+        } catch (_) {}
+
+        final infoFile = File('${tmpDir.path}/info.txt');
+        int? version;
+        if (infoFile.existsSync()) {
+          final lines = infoFile.readAsStringSync().split('\n');
+          for (var line in lines) {
+            line = line.trim();
+            if (line.toLowerCase().startsWith('backup version:')) {
+              final parts = line.split(':');
+              if (parts.length > 1) {
+                version = int.tryParse(parts[1].trim());
+              }
+            }
+          }
+        }
+
+        if (version == 5 || File('${tmpDir.path}/books.backup').existsSync()) {
+          await _restoreBackupFromExtractedDir(context, tmpDir);
+        } else if (File('${tmpDir.path}/books.sql').existsSync()) {
+          await _restoreBackupVersion3Extracted(context, tmpDir);
+        } else {
+          BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
+          return;
         }
       } else if (Platform.isIOS) {
         FilePickerResult? result = await FilePicker.platform.pickFiles(
-          withData: true,
+          withData: false,
         );
 
-        if (result == null || result.files.isEmpty) {
+        if (result == null || result.files.isEmpty || result.files.single.path == null) {
           return;
         }
 
-        final file = result.files.single;
+        final filePath = result.files.single.path!;
+        extractFileToDisk(filePath, tmpDir.path);
 
-        // iOS app was released when backup 5 was the latest
-        final infoFileVersion = _checkInfoFileVersion(file.bytes, tmpDir);
-        if (infoFileVersion == 5) {
-          // ignore: use_build_context_synchronously
-          await _restoreBackupVersion5(context, file.bytes!, tmpDir);
-        } else if (File('${tmpDir.path}/books.backup').existsSync()) {
-          await _restoreBackupVersion5(context, file.bytes!, tmpDir);
+        if (File('${tmpDir.path}/books.backup').existsSync()) {
+          await _restoreBackupFromExtractedDir(context, tmpDir);
+        } else if (File('${tmpDir.path}/books.sql').existsSync()) {
+          await _restoreBackupVersion3Extracted(context, tmpDir);
         } else {
           BackupGeneral.showInfoSnackbar(LocaleKeys.backup_not_valid.tr());
           return;
@@ -180,6 +173,82 @@ class BackupImport {
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
     }
+  }
+
+  static Future<void> _restoreBackupFromExtractedDir(
+    BuildContext context,
+    Directory tmpPath,
+  ) async {
+    final booksBackupFile = File('${tmpPath.path}/books.backup');
+    if (!booksBackupFile.existsSync()) {
+      throw Exception('Arquivo books.backup não encontrado');
+    }
+
+    String booksData = booksBackupFile.readAsStringSync();
+    booksData = booksData.replaceAll('}|||||{', '}@@@@@{');
+    final bookStrings = booksData.split('@@@@@');
+
+    await bookCubit.removeAllBooks();
+
+    for (var bookString in bookStrings) {
+      if (bookString.trim().isEmpty) continue;
+      try {
+        final newBook = Book.fromJSON(jsonDecode(bookString));
+        File? coverFile;
+
+        if (newBook.hasCover) {
+          coverFile = File('${tmpPath.path}/${newBook.id}.jpg');
+          newBook.cover = null;
+        }
+
+        bookCubit.addBook(
+          newBook,
+          refreshBooks: false,
+          cover: coverFile?.existsSync() == true ? coverFile?.readAsBytesSync() : null,
+        );
+      } catch (e) {
+        BackupGeneral.showInfoSnackbar(e.toString());
+      }
+    }
+
+    bookCubit.getAllBooksByStatus();
+    bookCubit.getAllBooks();
+
+    await _restoreChallengeTargetsV4(context, tmpPath);
+  }
+
+  static Future<void> _restoreBackupVersion3Extracted(
+    BuildContext context,
+    Directory tmpPath,
+  ) async {
+    final booksDB = await openDatabase(path.join(tmpPath.path, 'books.sql'));
+    final result = await booksDB.query("Book");
+
+    final List<BookFromBackupV3> books = result.isNotEmpty
+        ? result.map((item) => BookFromBackupV3.fromJson(item)).toList()
+        : [];
+
+    final booksCount = books.length;
+    int restoredBooks = 0;
+
+    context
+        .read<BackupProgressCubit>()
+        .updateString('$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
+
+    await bookCubit.removeAllBooks();
+
+    for (var book in books) {
+      await _addBookFromBackupV3(context, book);
+
+      restoredBooks += 1;
+      context.read<BackupProgressCubit>().updateString(
+          '$restoredBooks/$booksCount ${LocaleKeys.restored.tr()}');
+    }
+
+    bookCubit.getAllBooksByStatus();
+    bookCubit.getAllBooks();
+
+    await _restoreChallengeTargetsFromBackup3(context, tmpPath);
   }
 
   static _restoreBackupVersion5(

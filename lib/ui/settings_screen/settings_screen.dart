@@ -21,6 +21,7 @@ import 'package:openreads/ui/settings_screen/settings_apperance_screen.dart';
 import 'package:openreads/ui/settings_screen/widgets/widgets.dart';
 import 'package:openreads/ui/trash_screen/trash_screen.dart';
 import 'package:openreads/ui/planner_screen/planner_screen.dart';
+import 'package:openreads/ui/planner_screen/calendar_finished_catalog_screen.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:settings_ui/settings_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -517,6 +518,22 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  SettingsTile _buildPlannerCatalogSetting(BuildContext context) {
+    return SettingsTile.navigation(
+      title: const Text(
+        'Catálogo',
+        style: TextStyle(fontSize: 16),
+      ),
+      leading: const Icon(Icons.collections_bookmark_outlined),
+      onPressed: (context) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const CalendarFinishedCatalogScreen()),
+        );
+      },
+    );
+  }
+
   SettingsTile _buildDownloadMissingCovers(BuildContext context) {
     return SettingsTile.navigation(
       title: Text(
@@ -736,6 +753,7 @@ class SettingsScreen extends StatelessWidget {
                         tiles: <SettingsTile>[
                           _buildTrashSetting(context),
                           _buildPlannerSetting(context),
+                          _buildPlannerCatalogSetting(context),
                           _buildDefaultBooksFormat(context),
                           _buildTabOrderSetting(context),
                           _buildDefaultTags(context),

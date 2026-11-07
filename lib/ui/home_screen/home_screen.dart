@@ -22,6 +22,7 @@ import 'package:openreads/ui/search_ol_screen/search_ol_screen.dart';
 import 'package:openreads/ui/search_page/search_page.dart';
 import 'package:openreads/ui/settings_screen/settings_screen.dart';
 import 'package:openreads/ui/planner_screen/planner_screen.dart';
+import 'package:openreads/ui/planner_screen/calendar_finished_catalog_screen.dart';
 import 'package:openreads/ui/statistics_screen/statistics_screen.dart';
 
 import 'widgets/widgets.dart';
@@ -84,6 +85,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void goToPlannerCatalogScreen() {
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const CalendarFinishedCatalogScreen(),
+      ),
+    );
+  }
+
   //TODO: fix this logic
   BookStatus _getStatusForNewBook() {
     // if (_tabController.index == inProgressIndex) {
@@ -136,12 +148,16 @@ class _HomeScreenState extends State<HomeScreen> {
         goToSettingsScreen();
       } else if (choice == menuOptions[2]) {
         goToPlannerScreen();
+      } else if (choice == menuOptions[3]) {
+        goToPlannerCatalogScreen();
       }
     } else if (currentPageIndex == 1) {
       if (choice == menuOptions[0]) {
         goToSettingsScreen();
       } else if (choice == menuOptions[1]) {
         goToPlannerScreen();
+      } else if (choice == menuOptions[2]) {
+        goToPlannerCatalogScreen();
       }
     }
   }
@@ -231,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     menuOptions.add(LocaleKeys.settings.tr());
     menuOptions.add(LocaleKeys.planner.tr());
+    menuOptions.add('Catálogo');
   }
 
   @override

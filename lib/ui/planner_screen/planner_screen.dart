@@ -55,13 +55,19 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
     }
   }
 
-  Future<void> _openPlanDialog({PlannerItem? item, DateTime? initialStartDate, bool isPlanning = false}) async {
+  Future<void> _openPlanDialog({
+    PlannerItem? item,
+    DateTime? initialStartDate,
+    bool isPlanning = false,
+    String? initialStatus,
+  }) async {
     final result = await showDialog<PlannerItem>(
       context: context,
       builder: (context) => PlanBookDialog(
         item: item,
         initialStartDate: initialStartDate,
         isPlanningFromWishlist: isPlanning,
+        initialStatus: initialStatus,
       ),
     );
 
@@ -160,16 +166,25 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
           tabs: const [
-            Tab(text: 'Planejados'),
             Tab(text: 'Wishlist'),
+            Tab(text: 'Planejado'),
             Tab(text: 'Calendário'),
-            Tab(text: 'Concluídos'),
+            Tab(text: 'Concluído'),
           ],
         ),
       ),
       floatingActionButton: FloatingActionButton(
         key: const ValueKey('tbr-add'),
-        onPressed: () => _openPlanDialog(),
+        onPressed: () {
+          final currentIdx = _tabController.index;
+          if (currentIdx == 0) {
+            _openPlanDialog(initialStatus: 'wishlist');
+          } else if (currentIdx == 1 || currentIdx == 2) {
+            _openPlanDialog(initialStatus: 'planned', isPlanning: true);
+          } else {
+            _openPlanDialog(initialStatus: 'finished');
+          }
+        },
         child: const FaIcon(FontAwesomeIcons.plus),
       ),
       body: _isLoading
@@ -177,28 +192,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
           : TabBarView(
               controller: _tabController,
               children: [
-                // Tab 1: Planned
-                _plannedItems.isEmpty
-                    ? _buildEmptyState('Nada planejado ainda.\nToque em + para planejar um livro com datas.')
-                    : RefreshIndicator(
-                        onRefresh: _loadItems,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
-                          itemCount: _plannedItems.length,
-                          itemBuilder: (context, index) {
-                            final item = _plannedItems[index];
-                            return PlannerItemCard(
-                              item: item,
-                              onEdit: () => _openPlanDialog(item: item),
-                              onDelete: () => _deleteItem(item),
-                              onMoveToWishlist: () => _moveToWishlist(item),
-                              onMarkFinished: () => _markFinished(item),
-                            );
-                          },
-                        ),
-                      ),
-
-                // Tab 2: Wishlist
+                // Tab 0: Wishlist
                 _wishlistItems.isEmpty
                     ? _buildEmptyState('Sua wishlist está vazia.\nToque em + para adicionar um livro que você quer ler um dia.')
                     : RefreshIndicator(
@@ -219,14 +213,36 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                         ),
                       ),
 
-                // Tab 3: Calendar
+                // Tab 1: Planejado
+                _plannedItems.isEmpty
+                    ? _buildEmptyState('Nada planejado ainda.\nToque em + para planejar um livro com datas.')
+                    : RefreshIndicator(
+                        onRefresh: _loadItems,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+                          itemCount: _plannedItems.length,
+                          itemBuilder: (context, index) {
+                            final item = _plannedItems[index];
+                            return PlannerItemCard(
+                              item: item,
+                              onEdit: () => _openPlanDialog(item: item),
+                              onDelete: () => _deleteItem(item),
+                              onMoveToWishlist: () => _moveToWishlist(item),
+                              onMarkFinished: () => _markFinished(item),
+                            );
+                          },
+                        ),
+                      ),
+
+                // Tab 2: Calendário
                 RefreshIndicator(
                   onRefresh: _loadItems,
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: PlannerCalendarView(
                       plannedItems: _plannedItems,
-                      onAddForDate: (date) => _openPlanDialog(initialStartDate: date),
+                      finishedItems: _finishedItems,
+                      onAddForDate: (date) => _openPlanDialog(initialStartDate: date, isPlanning: true),
                       onEditItem: (item) => _openPlanDialog(item: item),
                       onDeleteItem: (item) => _deleteItem(item),
                       onMoveToWishlist: (item) => _moveToWishlist(item),
@@ -235,7 +251,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                   ),
                 ),
 
-                // Tab 4: Finished / Concluídos
+                // Tab 3: Concluído
                 _finishedItems.isEmpty
                     ? _buildEmptyState('Nenhum livro concluído ainda.\nToque em + para adicionar um livro que você já terminou.')
                     : RefreshIndicator(

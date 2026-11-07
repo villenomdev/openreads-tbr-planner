@@ -12,12 +12,14 @@ class PlanBookDialog extends StatefulWidget {
   final PlannerItem? item;
   final DateTime? initialStartDate;
   final bool isPlanningFromWishlist;
+  final String? initialStatus;
 
   const PlanBookDialog({
     super.key,
     this.item,
     this.initialStartDate,
     this.isPlanningFromWishlist = false,
+    this.initialStatus,
   });
 
   @override
@@ -200,9 +202,9 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
       bookId: _selectedBookId,
       title: _titleController.text.trim(),
       author: _authorController.text.trim().isNotEmpty ? _authorController.text.trim() : null,
-      status: widget.item?.status == 'finished'
-          ? 'finished'
-          : (isPlanned ? 'planned' : 'wishlist'),
+      status: widget.item != null
+          ? widget.item!.status
+          : (widget.initialStatus ?? (isPlanned ? 'planned' : 'wishlist')),
       priority: int.tryParse(_priorityController.text) ?? 0,
       note: _noteController.text.trim().isNotEmpty ? _noteController.text.trim() : null,
       plannedStartDate: isPlanned ? _startDate : null,

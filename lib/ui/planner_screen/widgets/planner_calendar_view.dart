@@ -7,6 +7,7 @@ import 'package:openreads/ui/planner_screen/widgets/planner_item_card.dart';
 
 class PlannerCalendarView extends StatefulWidget {
   final List<PlannerItem> plannedItems;
+  final List<PlannerItem> finishedItems;
   final Function(DateTime selectedDate) onAddForDate;
   final Function(PlannerItem item) onEditItem;
   final Function(PlannerItem item) onDeleteItem;
@@ -16,6 +17,7 @@ class PlannerCalendarView extends StatefulWidget {
   const PlannerCalendarView({
     super.key,
     required this.plannedItems,
+    this.finishedItems = const [],
     required this.onAddForDate,
     required this.onEditItem,
     required this.onDeleteItem,
@@ -32,12 +34,13 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
   late DateTime _selectedDate;
 
   final List<Color> _spanColors = [
-    Colors.blue.shade400,
-    Colors.green.shade500,
-    Colors.deepOrange.shade400,
-    Colors.purple.shade400,
-    Colors.teal.shade400,
-    Colors.amber.shade700,
+    const Color(0xFF1976D2), // Blue
+    const Color(0xFF2E7D32), // Green
+    const Color(0xFFD84315), // Deep Orange
+    const Color(0xFF6A1B9A), // Purple
+    const Color(0xFF00838F), // Teal
+    const Color(0xFFC2185B), // Pink
+    const Color(0xFFF57F17), // Amber Dark
   ];
 
   @override
@@ -62,10 +65,21 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
 
   List<PlannerItem> _getItemsForDay(DateTime date) {
     final d = DateTime(date.year, date.month, date.day);
-    return widget.plannedItems.where((item) {
-      if (item.plannedStartDate == null || item.plannedEndDate == null) return false;
-      final start = DateTime(item.plannedStartDate!.year, item.plannedStartDate!.month, item.plannedStartDate!.day);
-      final end = DateTime(item.plannedEndDate!.year, item.plannedEndDate!.month, item.plannedEndDate!.day);
+    final allItems = [...widget.plannedItems, ...widget.finishedItems];
+    return allItems.where((item) {
+      if (item.plannedStartDate == null) return false;
+      final start = DateTime(
+        item.plannedStartDate!.year,
+        item.plannedStartDate!.month,
+        item.plannedStartDate!.day,
+      );
+      final end = item.plannedEndDate != null
+          ? DateTime(
+              item.plannedEndDate!.year,
+              item.plannedEndDate!.month,
+              item.plannedEndDate!.day,
+            )
+          : start;
       return !d.isBefore(start) && !d.isAfter(end);
     }).toList();
   }
@@ -82,7 +96,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    final weekDayNames = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+    final weekDayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,7 +125,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
 
         // Weekday header
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: weekDayNames
@@ -121,8 +135,8 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                           day,
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 12,
-                            color: theme.textTheme.bodySmall?.color?.withOpacity(0.6),
+                            fontSize: 11,
+                            color: theme.textTheme.bodySmall?.color?.withOpacity(0.7),
                           ),
                         ),
                       ),
@@ -132,16 +146,16 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
         ),
         const SizedBox(height: 6),
 
-        // Calendar grid
+        // Calendar grid: blocks with book titles!
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: 42,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              childAspectRatio: 1.15,
+              childAspectRatio: 0.62,
             ),
             itemBuilder: (context, index) {
               final dayOffset = index - firstWeekday;
@@ -161,55 +175,118 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                     _selectedDate = dayDate;
                   });
                 },
-                borderRadius: BorderRadius.circular(cornerRadius / 2),
+                borderRadius: BorderRadius.circular(6),
                 child: Container(
-                  margin: const EdgeInsets.all(2),
+                  margin: const EdgeInsets.all(1.5),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? theme.colorScheme.primary.withOpacity(0.2)
-                        : (isToday ? theme.colorScheme.primaryContainer.withOpacity(0.2) : null),
-                    borderRadius: BorderRadius.circular(cornerRadius / 2),
+                        ? theme.colorScheme.primary.withOpacity(0.14)
+                        : (isToday
+                            ? theme.colorScheme.primaryContainer.withOpacity(0.2)
+                            : theme.colorScheme.surfaceVariant.withOpacity(0.22)),
+                    borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: isSelected
                           ? theme.colorScheme.primary
-                          : (isToday ? theme.colorScheme.primary.withOpacity(0.6) : Colors.transparent),
-                      width: 1.5,
+                          : (isToday
+                              ? theme.colorScheme.primary.withOpacity(0.6)
+                              : dividerColor.withOpacity(0.7)),
+                      width: isSelected ? 1.8 : 1,
                     ),
                   ),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: 3),
-                      Text(
-                        '$dayNum',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isToday || isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected
-                              ? theme.colorScheme.primary
-                              : (isToday ? theme.colorScheme.primary : null),
-                        ),
-                      ),
-                      const Spacer(),
-                      if (itemsOnDay.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 3),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: itemsOnDay.take(3).map((item) {
-                              final color = _spanColors[(item.id ?? 0) % _spanColors.length];
-                              return Container(
+                      // Header of block: Day number
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3, left: 3, right: 3),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              padding: isToday
+                                  ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
+                                  : EdgeInsets.zero,
+                              decoration: isToday
+                                  ? BoxDecoration(
+                                      color: theme.colorScheme.primary,
+                                      borderRadius: BorderRadius.circular(4),
+                                    )
+                                  : null,
+                              child: Text(
+                                '$dayNum',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: isToday || isSelected ? FontWeight.bold : FontWeight.w600,
+                                  color: isToday
+                                      ? Colors.white
+                                      : (isSelected ? theme.colorScheme.primary : null),
+                                ),
+                              ),
+                            ),
+                            if (itemsOnDay.isNotEmpty)
+                              Container(
                                 width: 5,
                                 height: 5,
-                                margin: const EdgeInsets.symmetric(horizontal: 1),
                                 decoration: BoxDecoration(
-                                  color: color,
+                                  color: isSelected
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.primary.withOpacity(0.7),
                                   shape: BoxShape.circle,
                                 ),
-                              );
-                            }).toList(),
-                          ),
+                              ),
+                          ],
                         ),
+                      ),
+                      const SizedBox(height: 2),
+
+                      // Block Content: Titles of books planned for this day
+                      Expanded(
+                        child: itemsOnDay.isEmpty
+                            ? const SizedBox()
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    ...itemsOnDay.take(2).map((item) {
+                                      final color = _spanColors[(item.id ?? item.title.hashCode) % _spanColors.length];
+                                      return Container(
+                                        margin: const EdgeInsets.only(bottom: 2),
+                                        padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: color.withOpacity(0.9),
+                                          borderRadius: BorderRadius.circular(3),
+                                        ),
+                                        child: Text(
+                                          item.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 8.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                    if (itemsOnDay.length > 2)
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 2),
+                                        child: Text(
+                                          '+${itemsOnDay.length - 2} mais',
+                                          style: TextStyle(
+                                            fontSize: 8,
+                                            fontWeight: FontWeight.bold,
+                                            color: theme.colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),
