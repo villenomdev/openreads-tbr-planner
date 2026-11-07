@@ -49,6 +49,49 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
     final now = DateTime.now();
     _currentMonth = DateTime(now.year, now.month, 1);
     _selectedDate = DateTime(now.year, now.month, now.day);
+    _checkAndFocusMonth();
+  }
+
+  @override
+  void didUpdateWidget(covariant PlannerCalendarView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _checkAndFocusMonth();
+  }
+
+  void _checkAndFocusMonth() {
+    final allItems = [...widget.plannedItems, ...widget.finishedItems];
+    if (allItems.isEmpty) return;
+
+    bool currentMonthHasItems = false;
+    for (int day = 1; day <= 31; day++) {
+      final testDate = DateTime(_currentMonth.year, _currentMonth.month, day);
+      if (testDate.month != _currentMonth.month) break;
+      if (_getItemsForDay(testDate).isNotEmpty) {
+        currentMonthHasItems = true;
+        break;
+      }
+    }
+
+    if (!currentMonthHasItems) {
+      final now = DateTime.now();
+      PlannerItem? closestItem;
+      int minDiff = 999999999;
+      for (final item in allItems) {
+        final date = item.plannedStartDate ?? item.plannedEndDate;
+        if (date != null) {
+          final diff = (date.difference(now).inDays).abs();
+          if (diff < minDiff) {
+            minDiff = diff;
+            closestItem = item;
+          }
+        }
+      }
+      if (closestItem != null) {
+        final targetDate = closestItem.plannedStartDate ?? closestItem.plannedEndDate!;
+        _currentMonth = DateTime(targetDate.year, targetDate.month, 1);
+        _selectedDate = DateTime(targetDate.year, targetDate.month, targetDate.day);
+      }
+    }
   }
 
   void _prevMonth() {
@@ -67,19 +110,11 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
     final d = DateTime(date.year, date.month, date.day);
     final allItems = [...widget.plannedItems, ...widget.finishedItems];
     return allItems.where((item) {
-      if (item.plannedStartDate == null) return false;
-      final start = DateTime(
-        item.plannedStartDate!.year,
-        item.plannedStartDate!.month,
-        item.plannedStartDate!.day,
-      );
-      final end = item.plannedEndDate != null
-          ? DateTime(
-              item.plannedEndDate!.year,
-              item.plannedEndDate!.month,
-              item.plannedEndDate!.day,
-            )
-          : start;
+      final startRaw = item.plannedStartDate ?? item.plannedEndDate;
+      if (startRaw == null) return false;
+      final start = DateTime(startRaw.year, startRaw.month, startRaw.day);
+      final endRaw = item.plannedEndDate ?? item.plannedStartDate ?? startRaw;
+      final end = DateTime(endRaw.year, endRaw.month, endRaw.day);
       return !d.isBefore(start) && !d.isAfter(end);
     }).toList();
   }

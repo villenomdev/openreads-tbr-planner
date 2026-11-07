@@ -356,6 +356,19 @@ class TbrBackupHelper {
         for (final row in rows) {
           final item = PlannerItem.fromMap(row);
           if (item.title.trim().isEmpty) continue;
+
+          DateTime? start = item.plannedStartDate;
+          DateTime? end = item.plannedEndDate;
+          if (start == null && end == null) {
+            if (item.status == 'planned' || item.status == 'finished') {
+              start = item.updatedAt;
+              end = item.updatedAt;
+            }
+          } else {
+            start = start ?? end;
+            end = end ?? start;
+          }
+
           await plannerController.createPlannerItem(PlannerItem(
             bookId: item.bookId,
             title: item.title,
@@ -363,8 +376,8 @@ class TbrBackupHelper {
             status: item.status,
             priority: item.priority,
             note: item.note,
-            plannedStartDate: item.plannedStartDate,
-            plannedEndDate: item.plannedEndDate,
+            plannedStartDate: start,
+            plannedEndDate: end,
             dailyPages: item.dailyPages,
             totalPages: item.totalPages,
             tags: item.tags,
@@ -406,8 +419,26 @@ class TbrBackupHelper {
           final priority = (row['priority'] is int) ? (row['priority'] as int) : 0;
           final note = row['note']?.toString();
 
-          final startDate = parseTbrDate(row['planned_start_date'] ?? row['actual_start_date']);
-          final endDate = parseTbrDate(row['planned_end_date'] ?? row['actual_end_date']);
+          final createdDate = parseTbrDate(row['created_at']);
+          final updatedDate = parseTbrDate(row['updated_at']);
+
+          DateTime? startDate = parseTbrDate(row['planned_start_date'] ?? row['actual_start_date']);
+          DateTime? endDate = parseTbrDate(row['planned_end_date'] ?? row['actual_end_date']);
+
+          if (startDate == null && endDate == null) {
+            final fallbackDate = updatedDate ?? createdDate;
+            if (status == 'planned' || status == 'finished') {
+              startDate = fallbackDate;
+              endDate = fallbackDate;
+            }
+          } else {
+            startDate = startDate ?? endDate;
+            endDate = endDate ?? startDate;
+          }
+
+          if (status == 'wishlist' && (startDate != null || endDate != null)) {
+            status = 'planned';
+          }
 
           final itemId = row['id'] as int?;
           String? tagsStr;

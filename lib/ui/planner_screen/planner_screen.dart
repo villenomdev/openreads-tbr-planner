@@ -28,6 +28,9 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
     _loadItems();
   }
 
@@ -309,20 +312,20 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        key: const ValueKey('tbr-add'),
-        onPressed: () {
-          final currentIdx = _tabController.index;
-          if (currentIdx == 0) {
-            _openPlanDialog(initialStatus: 'wishlist', isWishlistOnly: true);
-          } else if (currentIdx == 1 || currentIdx == 2) {
-            _showPlannerActionSheet();
-          } else {
-            _openPlanDialog(initialStatus: 'finished');
-          }
-        },
-        child: const FaIcon(FontAwesomeIcons.plus),
-      ),
+      floatingActionButton: _tabController.index == 3
+          ? null
+          : FloatingActionButton(
+              key: const ValueKey('tbr-add'),
+              onPressed: () {
+                final currentIdx = _tabController.index;
+                if (currentIdx == 0) {
+                  _openPlanDialog(initialStatus: 'wishlist', isWishlistOnly: true);
+                } else if (currentIdx == 1 || currentIdx == 2) {
+                  _showPlannerActionSheet();
+                }
+              },
+              child: const FaIcon(FontAwesomeIcons.plus),
+            ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
@@ -376,7 +379,10 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     child: PlannerCalendarView(
-                      plannedItems: _plannedItems,
+                      plannedItems: [
+                        ..._plannedItems,
+                        ..._wishlistItems.where((item) => item.plannedStartDate != null || item.plannedEndDate != null),
+                      ],
                       finishedItems: _finishedItems,
                       onAddForDate: (date) => _openPlanDialog(initialStartDate: date, isPlanning: true),
                       onEditItem: (item) => _openPlanDialog(item: item),
