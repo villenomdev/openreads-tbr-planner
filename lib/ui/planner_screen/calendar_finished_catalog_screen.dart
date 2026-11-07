@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
 import 'package:openreads/database/database_controler.dart';
-import 'package:openreads/database/planner_controller.dart';
+import 'package:openreads/logic/cubit/current_book_cubit.dart';
 import 'package:openreads/model/book.dart';
 import 'package:openreads/model/planner_item.dart';
-import 'package:openreads/model/reading.dart';
-import 'package:openreads/ui/planner_screen/widgets/plan_book_dialog.dart';
+import 'package:openreads/ui/book_screen/book_screen.dart';
 import 'package:openreads/ui/planner_screen/widgets/planner_calendar_view.dart';
 
 class CalendarFinishedCatalogScreen extends StatefulWidget {
@@ -16,9 +16,9 @@ class CalendarFinishedCatalogScreen extends StatefulWidget {
 }
 
 class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogScreen> {
-  final PlannerController _plannerController = PlannerController();
   final DatabaseController _databaseController = DatabaseController();
 
+  Map<int, Book> _finishedBooksMap = {};
   List<PlannerItem> _finishedItems = [];
   bool _isLoading = true;
 
@@ -31,15 +31,15 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
   Future<void> _loadFinishedBooks() async {
     setState(() => _isLoading = true);
     try {
-      // 1. Carrega todos os livros concluídos do banco de dados (restaurados do backup do Openreads)
+      // Carrega exclusivamente os livros concluídos do catálogo do Openreads (sem misturar com o Planejador)
       final readBooks = await _databaseController.getBooks(status: 0);
       final allNotDeleted = await _databaseController.getAllNotDeletedBooks();
 
-      final Map<int, Book> finishedBooksMap = {};
+      final Map<int, Book> booksMap = {};
 
       for (final book in readBooks) {
         if (book.id != null) {
-          finishedBooksMap[book.id!] = book;
+          booksMap[book.id!] = book;
         }
       }
 
@@ -47,20 +47,24 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
         if (book.status == BookStatus.read ||
             book.readings.any((r) => r.finishDate != null)) {
           if (book.id != null) {
-            finishedBooksMap[book.id!] = book;
+            booksMap[book.id!] = book;
           }
         }
       }
 
-      // 2. Carrega itens concluídos do planejador (se houver)
-      final finishedItems = await _plannerController.getArchiveItems();
+      // Monta a lista de itens exclusivamente a partir das leituras com data de término confirmada
       final List<PlannerItem> calendarFinishedItems = [];
+      final Set<String> seenEntries = {};
 
-      for (final book in finishedBooksMap.values) {
+      for (final book in booksMap.values) {
         final finishedReadings = book.readings.where((r) => r.finishDate != null).toList();
         for (final reading in finishedReadings) {
           final finish = reading.finishDate!;
           final start = reading.startDate ?? finish;
+          final key = '${book.id}_${start.year}_${start.month}_${start.day}_${finish.year}_${finish.month}_${finish.day}';
+          if (seenEntries.contains(key)) continue;
+          seenEntries.add(key);
+
           calendarFinishedItems.add(PlannerItem(
             id: book.id != null ? -(book.id!) : null,
             bookId: book.id,
@@ -79,31 +83,9 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
         }
       }
 
-      // Adiciona itens concluídos do planejador que possuem datas
-      for (final item in finishedItems) {
-        if (item.plannedStartDate != null || item.plannedEndDate != null) {
-          final start = item.plannedStartDate ?? item.plannedEndDate!;
-          final finish = item.plannedEndDate ?? item.plannedStartDate!;
-          calendarFinishedItems.add(PlannerItem(
-            id: item.id,
-            bookId: item.bookId,
-            title: item.title,
-            author: item.author,
-            status: 'finished',
-            priority: item.priority,
-            plannedStartDate: start,
-            plannedEndDate: finish,
-            totalPages: item.totalPages,
-            tags: item.tags,
-            note: item.note,
-            createdAt: item.createdAt,
-            updatedAt: item.updatedAt,
-          ));
-        }
-      }
-
       if (mounted) {
         setState(() {
+          _finishedBooksMap = booksMap;
           _finishedItems = calendarFinishedItems;
           _isLoading = false;
         });
@@ -113,57 +95,17 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
     }
   }
 
-  Future<void> _openPlanDialog({PlannerItem? item}) async {
-    final result = await showDialog<PlannerItem>(
-      context: context,
-      builder: (context) => PlanBookDialog(
-        item: item,
-      ),
-    );
-
-    if (result != null) {
-      if (result.id != null && result.id! > 0) {
-        await _plannerController.updatePlannerItem(result);
-      }
-      _loadFinishedBooks();
-    }
-  }
-
-  Future<void> _deleteItem(PlannerItem item) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Excluir'),
-        content: Text('Deseja excluir "${item.title}" das leituras concluídas?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirm == true && item.id != null && item.id! > 0) {
-      await _plannerController.deletePlannerItem(item.id!);
-      _loadFinishedBooks();
-    }
-  }
-
-  Future<void> _moveToWishlist(PlannerItem item) async {
-    if (item.id != null && item.id! > 0) {
-      await _plannerController.moveToWishlist(item.id!);
-      _loadFinishedBooks();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${item.title}" movido para a wishlist.')),
-        );
-      }
+  void _openBookDetails(PlannerItem item) {
+    final bookId = item.bookId ?? (item.id != null && item.id! < 0 ? -item.id! : null);
+    if (bookId != null && _finishedBooksMap.containsKey(bookId)) {
+      final book = _finishedBooksMap[bookId]!;
+      context.read<CurrentBookCubit>().setBook(book);
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => BookScreen(heroTag: 'calendar_book_${book.id}'),
+        ),
+      ).then((_) => _loadFinishedBooks());
     }
   }
 
@@ -186,9 +128,7 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
                 child: PlannerCalendarView(
                   plannedItems: const [],
                   finishedItems: _finishedItems,
-                  onEditItem: (item) => _openPlanDialog(item: item),
-                  onDeleteItem: (item) => _deleteItem(item),
-                  onMoveToWishlist: (item) => _moveToWishlist(item),
+                  onEditItem: (item) => _openBookDetails(item),
                 ),
               ),
             ),
