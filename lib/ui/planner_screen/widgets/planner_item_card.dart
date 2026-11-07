@@ -36,9 +36,16 @@ class PlannerItemCard extends StatelessWidget {
       cardColor = theme.colorScheme.primaryContainer.withOpacity(0.2);
     }
 
-    final coverFile = item.bookId != null
-        ? File('${appDocumentsDirectory.path}/${item.bookId}.jpg')
-        : null;
+    File? coverFile;
+    if (item.bookId != null) {
+      for (final ext in ['.jpg', '.jpeg', '.png', '.webp']) {
+        final f = File('${appDocumentsDirectory.path}/${item.bookId}$ext');
+        if (f.existsSync()) {
+          coverFile = f;
+          break;
+        }
+      }
+    }
     final hasCover = coverFile != null && coverFile.existsSync();
 
     return Padding(

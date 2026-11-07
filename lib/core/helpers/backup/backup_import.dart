@@ -37,7 +37,7 @@ class BackupImport {
       if (archivePath == null) return;
 
       // Extract archive directly from disk to prevent OutOfMemoryError on large backups
-      extractFileToDisk(archivePath, tmpDir.path);
+      await _safeExtractArchive(archivePath, tmpDir.path);
 
       final infoFile = File('${tmpDir.path}/info.txt');
       int? version;
@@ -95,19 +95,35 @@ class BackupImport {
         if (tempZipFile.existsSync()) {
           tempZipFile.deleteSync();
         }
-        final sink = tempZipFile.openWrite();
+
+        bool streamOk = false;
         try {
-          final stream = await safStream.readFileStream(pickedFile.uri);
-          await for (final chunk in stream) {
-            sink.add(chunk);
+          final sink = tempZipFile.openWrite();
+          try {
+            final stream = await safStream.readFileStream(pickedFile.uri);
+            await for (final chunk in stream) {
+              sink.add(chunk);
+            }
+          } finally {
+            await sink.flush();
+            await sink.close();
           }
-        } finally {
-          await sink.flush();
-          await sink.close();
+          if (tempZipFile.existsSync() && tempZipFile.lengthSync() > 0) {
+            streamOk = true;
+          }
+        } catch (_) {}
+
+        if (!streamOk) {
+          try {
+            final bytes = await safStream.readFileBytes(pickedFile.uri);
+            if (bytes.isNotEmpty) {
+              tempZipFile.writeAsBytesSync(bytes);
+            }
+          } catch (_) {}
         }
 
         // Extract directly from disk into tmpDir
-        extractFileToDisk(tempZipFile.path, tmpDir.path);
+        await _safeExtractArchive(tempZipFile.path, tmpDir.path);
 
         try {
           if (tempZipFile.existsSync()) {
@@ -148,7 +164,7 @@ class BackupImport {
         }
 
         final filePath = result.files.single.path!;
-        extractFileToDisk(filePath, tmpDir.path);
+        await _safeExtractArchive(filePath, tmpDir.path);
 
         if (File('${tmpDir.path}/books.backup').existsSync()) {
           await _restoreBackupFromExtractedDir(context, tmpDir);
@@ -172,6 +188,25 @@ class BackupImport {
       }
     } catch (e) {
       BackupGeneral.showInfoSnackbar(e.toString());
+    }
+  }
+
+  static Future<void> _safeExtractArchive(String archivePath, String targetDirPath) async {
+    try {
+      await extractFileToDisk(archivePath, targetDirPath);
+    } catch (_) {
+      try {
+        final inputStream = InputFileStream(archivePath);
+        final archive = ZipDecoder().decodeBuffer(inputStream);
+        extractArchiveToDisk(archive, targetDirPath);
+        await inputStream.close();
+      } catch (_) {
+        try {
+          final bytes = File(archivePath).readAsBytesSync();
+          final archive = ZipDecoder().decodeBytes(bytes);
+          extractArchiveToDisk(archive, targetDirPath);
+        } catch (_) {}
+      }
     }
   }
 
@@ -210,6 +245,7 @@ class BackupImport {
         final rawJson = jsonDecode(bookString);
         final newBook = Book.fromJSON(rawJson);
         File? coverFile;
+        final Uint8List? embeddedCover = newBook.cover;
 
         if (newBook.id != null) {
           final idStr = newBook.id.toString().toLowerCase();
@@ -220,33 +256,73 @@ class BackupImport {
               coverFilesMap[idStr];
         }
 
+        // Também pesquisa por ISBN se não achou por ID
+        if (coverFile == null && newBook.isbn != null && newBook.isbn!.trim().isNotEmpty) {
+          final isbnClean = newBook.isbn!.trim().toLowerCase();
+          coverFile = coverFilesMap['$isbnClean.jpg'] ??
+              coverFilesMap['$isbnClean.jpeg'] ??
+              coverFilesMap['$isbnClean.png'] ??
+              coverFilesMap[isbnClean];
+        }
+
+        // Também pesquisa por título se não achou
+        if (coverFile == null && newBook.title.trim().isNotEmpty) {
+          final titleClean = newBook.title.trim().toLowerCase();
+          coverFile = coverFilesMap['$titleClean.jpg'] ??
+              coverFilesMap['$titleClean.png'] ??
+              coverFilesMap[titleClean];
+        }
+
+        Uint8List? coverBytes;
         if (coverFile != null && coverFile.existsSync()) {
           newBook.hasCover = true;
+          try {
+            coverBytes = coverFile.readAsBytesSync();
+          } catch (_) {}
+        } else if (embeddedCover != null && embeddedCover.isNotEmpty) {
+          newBook.hasCover = true;
+          coverBytes = embeddedCover;
         }
         newBook.cover = null;
 
         final bookID = await bookCubit.addBook(
           newBook,
           refreshBooks: false,
+          cover: coverBytes,
         );
 
-        if (coverFile != null && coverFile.existsSync()) {
+        if (coverBytes != null && coverBytes.isNotEmpty) {
           try {
-            final dest1 = File('${appDocumentsDirectory.path}/$bookID.jpg');
-            coverFile.copySync(dest1.path);
+            File('${appDocumentsDirectory.path}/$bookID.jpg').writeAsBytesSync(coverBytes);
             if (newBook.id != null && newBook.id != bookID) {
-              final dest2 = File('${appDocumentsDirectory.path}/${newBook.id}.jpg');
-              coverFile.copySync(dest2.path);
+              File('${appDocumentsDirectory.path}/${newBook.id}.jpg').writeAsBytesSync(coverBytes);
             }
-          } catch (_) {
-            try {
-              final bytes = coverFile.readAsBytesSync();
-              File('${appDocumentsDirectory.path}/$bookID.jpg').writeAsBytesSync(bytes);
-            } catch (_) {}
-          }
+          } catch (_) {}
+        } else if (coverFile != null && coverFile.existsSync()) {
+          try {
+            coverFile.copySync('${appDocumentsDirectory.path}/$bookID.jpg');
+            if (newBook.id != null && newBook.id != bookID) {
+              coverFile.copySync('${appDocumentsDirectory.path}/${newBook.id}.jpg');
+            }
+          } catch (_) {}
         }
       } catch (e) {
         BackupGeneral.showInfoSnackbar(e.toString());
+      }
+    }
+
+    // Copia também quaisquer outras imagens de capas extraídas no tmpPath diretamente para appDocumentsDirectory
+    for (final entry in coverFilesMap.entries) {
+      if (entry.key.endsWith('.jpg') ||
+          entry.key.endsWith('.jpeg') ||
+          entry.key.endsWith('.png') ||
+          entry.key.endsWith('.webp')) {
+        try {
+          final dest = File('${appDocumentsDirectory.path}/${entry.key}');
+          if (!dest.existsSync()) {
+            entry.value.copySync(dest.path);
+          }
+        } catch (_) {}
       }
     }
 

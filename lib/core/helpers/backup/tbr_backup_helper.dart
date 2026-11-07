@@ -216,14 +216,32 @@ class TbrBackupHelper {
             if (tempImportFile.existsSync()) {
               tempImportFile.deleteSync();
             }
-            final sink = tempImportFile.openWrite();
-            final stream = await safStream.readFileStream(picked.uri);
-            await for (final chunk in stream) {
-              sink.add(chunk);
+
+            // 1. Lê bytes diretamente (mais estável para URIs de arquivo/content provider)
+            try {
+              final bytes = await safStream.readFileBytes(picked.uri);
+              if (bytes.isNotEmpty) {
+                tempImportFile.writeAsBytesSync(bytes);
+              }
+            } catch (_) {}
+
+            // 2. Fallback com stream caso readFileBytes não retorne bytes
+            if (!tempImportFile.existsSync() || tempImportFile.lengthSync() == 0) {
+              final sink = tempImportFile.openWrite();
+              try {
+                final stream = await safStream.readFileStream(picked.uri);
+                await for (final chunk in stream) {
+                  sink.add(chunk);
+                }
+              } finally {
+                await sink.flush();
+                await sink.close();
+              }
             }
-            await sink.flush();
-            await sink.close();
-            importedFile = tempImportFile;
+
+            if (tempImportFile.existsSync() && tempImportFile.lengthSync() > 0) {
+              importedFile = tempImportFile;
+            }
           }
         } catch (_) {}
       }
@@ -231,14 +249,24 @@ class TbrBackupHelper {
       if (importedFile == null) {
         final result = await FilePicker.platform.pickFiles(
           type: FileType.any,
-          withData: false,
+          withData: true,
         );
-        if (result != null && result.files.isNotEmpty && result.files.single.path != null) {
-          importedFile = File(result.files.single.path!);
+        if (result != null && result.files.isNotEmpty) {
+          final picked = result.files.single;
+          if (picked.bytes != null && picked.bytes!.isNotEmpty) {
+            final tempImportFile = File('${appTempDirectory.path}/temp_imported_tbr.db');
+            tempImportFile.writeAsBytesSync(picked.bytes!);
+            importedFile = tempImportFile;
+          } else if (picked.path != null) {
+            final f = File(picked.path!);
+            if (f.existsSync() && f.lengthSync() > 0) {
+              importedFile = f;
+            }
+          }
         }
       }
 
-      if (importedFile == null || !importedFile.existsSync()) {
+      if (importedFile == null || !importedFile.existsSync() || importedFile.lengthSync() == 0) {
         return 0;
       }
 
@@ -249,14 +277,85 @@ class TbrBackupHelper {
       );
       final tableNames = tablesResult.map((r) => r['name'] as String).toSet();
 
+      // Localização insensível a maiúsculas/minúsculas das tabelas suportadas
+      String? plannerTableName;
+      String? tbrTableName;
+      String? booksTableName;
+      String? genericTableWithTitle;
+
+      for (final table in tableNames) {
+        final lower = table.toLowerCase();
+        if (lower == 'plannertable' || lower == 'planner_table' || lower == 'planner' || lower == 'plans') {
+          plannerTableName = table;
+          break;
+        }
+      }
+
+      for (final table in tableNames) {
+        final lower = table.toLowerCase();
+        if (lower == 'tbr_items' || lower == 'tbr_item' || lower == 'tbr' || lower == 'tbrs') {
+          tbrTableName = table;
+          break;
+        }
+      }
+
+      for (final table in tableNames) {
+        final lower = table.toLowerCase();
+        if (lower == 'bookstable' || lower == 'books_table' || lower == 'books') {
+          booksTableName = table;
+          break;
+        }
+      }
+
+      // Se não encontrou pelo nome exato, inspeciona as colunas de cada tabela
+      if (plannerTableName == null && tbrTableName == null && booksTableName == null) {
+        for (final table in tableNames) {
+          if (table.startsWith('sqlite_') || table == 'android_metadata') continue;
+          try {
+            final cols = (await importDb.rawQuery('PRAGMA table_info("$table")'))
+                .map((c) => c['name']?.toString().toLowerCase())
+                .toSet();
+            if (cols.contains('title')) {
+              if (cols.contains('planned_start_date') || cols.contains('daily_pages') || cols.contains('total_pages')) {
+                plannerTableName = table;
+                break;
+              } else if (cols.contains('actual_start_date') || cols.contains('doc_path')) {
+                tbrTableName = table;
+                break;
+              } else if (cols.contains('author') || cols.contains('status')) {
+                genericTableWithTitle = table;
+                break;
+              }
+            }
+          } catch (_) {}
+        }
+      }
+
+      DateTime? parseTbrDate(dynamic val) {
+        if (val == null) return null;
+        if (val is int) {
+          return val > 10000000000
+              ? DateTime.fromMillisecondsSinceEpoch(val)
+              : DateTime.fromMillisecondsSinceEpoch(val * 1000);
+        }
+        final s = val.toString().trim();
+        final asInt = int.tryParse(s);
+        if (asInt != null && asInt > 100000) {
+          return asInt > 10000000000
+              ? DateTime.fromMillisecondsSinceEpoch(asInt)
+              : DateTime.fromMillisecondsSinceEpoch(asInt * 1000);
+        }
+        return DateTime.tryParse(s);
+      }
+
       int count = 0;
       final plannerController = PlannerController();
 
-      if (tableNames.contains('plannerTable')) {
-        final rows = await importDb.query('plannerTable');
+      if (plannerTableName != null) {
+        final rows = await importDb.query(plannerTableName);
         for (final row in rows) {
           final item = PlannerItem.fromMap(row);
-          // Check if item already exists by title
+          if (item.title.trim().isEmpty) continue;
           await plannerController.createPlannerItem(PlannerItem(
             bookId: item.bookId,
             title: item.title,
@@ -272,10 +371,11 @@ class TbrBackupHelper {
           ));
           count++;
         }
-      } else if (tableNames.contains('tbr_items')) {
-        // Tag map if tables exist
+      } else if (tbrTableName != null) {
+        // Mapeamento de tags se as tabelas existirem
         final Map<int, List<String>> itemTagsMap = {};
-        if (tableNames.contains('tbr_item_tags') && tableNames.contains('tbr_tags')) {
+        final lowerTables = tableNames.map((t) => t.toLowerCase()).toSet();
+        if (lowerTables.contains('tbr_item_tags') && lowerTables.contains('tbr_tags')) {
           try {
             final tagRows = await importDb.rawQuery('''
               SELECT it.item_id, t.name
@@ -283,14 +383,16 @@ class TbrBackupHelper {
               JOIN tbr_tags t ON it.tag_id = t.id
             ''');
             for (final r in tagRows) {
-              final itemId = r['item_id'] as int;
-              final tagName = r['name'] as String;
-              itemTagsMap.putIfAbsent(itemId, () => []).add(tagName);
+              final itemId = r['item_id'] as int?;
+              final tagName = r['name']?.toString();
+              if (itemId != null && tagName != null) {
+                itemTagsMap.putIfAbsent(itemId, () => []).add(tagName);
+              }
             }
           } catch (_) {}
         }
 
-        final rows = await importDb.query('tbr_items');
+        final rows = await importDb.query(tbrTableName);
         for (final row in rows) {
           final title = row['title']?.toString() ?? '';
           if (title.trim().isEmpty) continue;
@@ -304,15 +406,8 @@ class TbrBackupHelper {
           final priority = (row['priority'] is int) ? (row['priority'] as int) : 0;
           final note = row['note']?.toString();
 
-          DateTime? startDate;
-          DateTime? endDate;
-
-          if (row['planned_start_date'] != null) {
-            startDate = DateTime.tryParse(row['planned_start_date'].toString());
-          }
-          if (row['planned_end_date'] != null) {
-            endDate = DateTime.tryParse(row['planned_end_date'].toString());
-          }
+          final startDate = parseTbrDate(row['planned_start_date'] ?? row['actual_start_date']);
+          final endDate = parseTbrDate(row['planned_end_date'] ?? row['actual_end_date']);
 
           final itemId = row['id'] as int?;
           String? tagsStr;
@@ -332,9 +427,52 @@ class TbrBackupHelper {
           ));
           count++;
         }
+      } else if (booksTableName != null || genericTableWithTitle != null) {
+        final target = booksTableName ?? genericTableWithTitle!;
+        final rows = await importDb.query(target);
+        for (final row in rows) {
+          final title = row['title']?.toString() ?? '';
+          if (title.trim().isEmpty) continue;
+
+          final author = row['author']?.toString();
+          final note = row['notes']?.toString() ?? row['note']?.toString();
+          final tags = row['tags']?.toString();
+          final pages = row['pages'] as int? ?? row['total_pages'] as int?;
+
+          String status = 'wishlist';
+          final rawStatus = row['status'];
+          if (rawStatus == 0 || rawStatus == '0' || rawStatus == 'read' || rawStatus == 'finished') {
+            status = 'finished';
+          } else if (rawStatus == 1 || rawStatus == '1' || rawStatus == 'inProgress' || rawStatus == 'planned') {
+            status = 'planned';
+          } else if (rawStatus == 2 || rawStatus == '2' || rawStatus == 'forLater' || rawStatus == 'wishlist') {
+            status = 'wishlist';
+          } else if (rawStatus == 3 || rawStatus == '3' || rawStatus == 'unfinished' || rawStatus == 'abandoned') {
+            status = 'abandoned';
+          }
+
+          final bookId = row['id'] as int?;
+
+          await plannerController.createPlannerItem(PlannerItem(
+            bookId: bookId,
+            title: title,
+            author: author,
+            status: status,
+            priority: 0,
+            note: note,
+            totalPages: pages,
+            tags: tags,
+          ));
+          count++;
+        }
       } else {
         await importDb.close();
-        BackupGeneral.showInfoSnackbar('Formato de banco inválido: tabelas tbr_items ou plannerTable não encontradas.');
+        final foundTables = tableNames.where((t) => !t.startsWith('sqlite_')).join(', ');
+        BackupGeneral.showInfoSnackbar(
+          foundTables.isEmpty
+              ? 'Arquivo de banco vazio ou corrompido (nenhuma tabela encontrada).'
+              : 'Nenhuma tabela compatível encontrada (tabelas encontradas: $foundTables).',
+        );
         return 0;
       }
 
@@ -345,7 +483,7 @@ class TbrBackupHelper {
         }
       } catch (_) {}
 
-      BackupGeneral.showInfoSnackbar('$count planos importados com sucesso de $tbrFileName!');
+      BackupGeneral.showInfoSnackbar('$count planos importados com sucesso!');
       return count;
     } catch (e) {
       BackupGeneral.showInfoSnackbar('Erro ao importar backup: $e');

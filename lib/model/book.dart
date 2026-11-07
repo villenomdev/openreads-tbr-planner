@@ -296,25 +296,25 @@ class Book {
   }
 
   File? getCoverFile() {
-    final fileExists =
-        File('${appDocumentsDirectory.path}/$id.jpg').existsSync();
-
-    if (fileExists) {
-      return File('${appDocumentsDirectory.path}/$id.jpg');
-    } else {
-      return null;
+    if (id != null) {
+      final fJpg = File('${appDocumentsDirectory.path}/$id.jpg');
+      if (fJpg.existsSync()) return fJpg;
+      final fJpeg = File('${appDocumentsDirectory.path}/$id.jpeg');
+      if (fJpeg.existsSync()) return fJpeg;
+      final fPng = File('${appDocumentsDirectory.path}/$id.png');
+      if (fPng.existsSync()) return fPng;
+      final fWebp = File('${appDocumentsDirectory.path}/$id.webp');
+      if (fWebp.existsSync()) return fWebp;
     }
+    return null;
   }
 
   Uint8List? getCoverBytes() {
-    final fileExists =
-        File('${appDocumentsDirectory.path}/$id.jpg').existsSync();
-
-    if (fileExists) {
-      return File('${appDocumentsDirectory.path}/$id.jpg').readAsBytesSync();
-    } else {
-      return null;
+    final f = getCoverFile();
+    if (f != null && f.existsSync()) {
+      return f.readAsBytesSync();
     }
+    return null;
   }
 
   static List<Reading> _parseReadingsFromJson(Map<String, dynamic> json) {

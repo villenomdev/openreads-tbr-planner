@@ -53,43 +53,128 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
   Future<void> _loadFinishedBooks() async {
     setState(() => _isLoading = true);
     try {
-      final finishedItems = await _plannerController.getFinishedItems();
-      final List<Book> books = [];
+      // 1. Carrega todos os livros concluídos do banco de dados (restaurados do backup do Openreads)
+      final readBooks = await _databaseController.getBooks(status: 0);
+      final allNotDeleted = await _databaseController.getAllNotDeletedBooks();
 
+      final Map<int, Book> finishedBooksMap = {};
+
+      for (final book in readBooks) {
+        if (book.id != null) {
+          finishedBooksMap[book.id!] = book;
+        }
+      }
+
+      for (final book in allNotDeleted) {
+        if (book.status == BookStatus.read ||
+            book.readings.any((r) => r.finishDate != null)) {
+          if (book.id != null) {
+            finishedBooksMap[book.id!] = book;
+          }
+        }
+      }
+
+      // 2. Carrega itens concluídos do planejador (se houver)
+      final finishedItems = await _plannerController.getFinishedItems();
       for (final item in finishedItems) {
-        Book? existingBook;
-        if (item.bookId != null) {
-          existingBook = await _databaseController.getBook(item.bookId!);
+        if (item.bookId != null && finishedBooksMap.containsKey(item.bookId!)) {
+          continue;
+        }
+        final syntheticBook = Book(
+          id: item.bookId ?? -(item.id ?? 1),
+          title: item.title,
+          author: item.author ?? '',
+          status: BookStatus.read,
+          pages: item.totalPages,
+          tags: item.tags,
+          notes: item.note,
+          readings: [
+            if (item.plannedStartDate != null || item.plannedEndDate != null)
+              Reading(
+                startDate: item.plannedStartDate,
+                finishDate: item.plannedEndDate ?? item.updatedAt,
+              ),
+          ],
+          dateAdded: item.createdAt,
+          dateModified: item.updatedAt,
+        );
+        if (syntheticBook.id != null) {
+          finishedBooksMap[syntheticBook.id!] = syntheticBook;
+        }
+      }
+
+      final List<Book> books = finishedBooksMap.values.toList();
+      books.sort((a, b) {
+        DateTime getLatestFinish(Book bk) {
+          if (bk.readings.isNotEmpty) {
+            final withDate = bk.readings.where((r) => r.finishDate != null).toList();
+            if (withDate.isNotEmpty) {
+              return withDate.last.finishDate!;
+            }
+            if (bk.readings.last.startDate != null) {
+              return bk.readings.last.startDate!;
+            }
+          }
+          return bk.dateModified ?? bk.dateAdded;
         }
 
-        if (existingBook != null) {
-          books.add(existingBook);
-        } else {
-          final syntheticBook = Book(
-            id: item.bookId ?? -(item.id ?? 1),
-            title: item.title,
-            author: item.author ?? '',
-            status: BookStatus.read,
-            pages: item.totalPages,
-            tags: item.tags,
-            notes: item.note,
-            readings: [
-              if (item.plannedStartDate != null || item.plannedEndDate != null)
-                Reading(
-                  startDate: item.plannedStartDate,
-                  finishDate: item.plannedEndDate ?? item.updatedAt,
-                ),
-            ],
-            dateAdded: item.createdAt,
-            dateModified: item.updatedAt,
-          );
-          books.add(syntheticBook);
+        return getLatestFinish(b).compareTo(getLatestFinish(a));
+      });
+
+      // 3. Monta a lista de PlannerItem para renderizar os blocos no Calendário exclusivamente para leituras concluídas
+      final List<PlannerItem> calendarFinishedItems = [];
+      for (final book in books) {
+        final finishedReadings = book.readings.where((r) => r.finishDate != null).toList();
+        if (finishedReadings.isNotEmpty) {
+          for (final reading in finishedReadings) {
+            final finish = reading.finishDate!;
+            final start = reading.startDate ?? finish;
+            calendarFinishedItems.add(PlannerItem(
+              id: book.id != null ? -(book.id!) : null,
+              bookId: book.id,
+              title: book.title,
+              author: book.author,
+              status: 'finished',
+              priority: 0,
+              plannedStartDate: start,
+              plannedEndDate: finish,
+              totalPages: book.pages,
+              tags: book.tags,
+              note: book.notes,
+              createdAt: book.dateAdded,
+              updatedAt: finish,
+            ));
+          }
+        } else if (book.status == BookStatus.read) {
+          final finish = book.dateModified ?? book.dateAdded;
+          calendarFinishedItems.add(PlannerItem(
+            id: book.id != null ? -(book.id!) : null,
+            bookId: book.id,
+            title: book.title,
+            author: book.author,
+            status: 'finished',
+            priority: 0,
+            plannedStartDate: finish,
+            plannedEndDate: finish,
+            totalPages: book.pages,
+            tags: book.tags,
+            note: book.notes,
+            createdAt: book.dateAdded,
+            updatedAt: finish,
+          ));
+        }
+      }
+
+      // Adiciona itens do planejador que possuem datas e não estavam associados a um livro
+      for (final item in finishedItems) {
+        if (item.bookId == null && (item.plannedStartDate != null || item.plannedEndDate != null)) {
+          calendarFinishedItems.add(item);
         }
       }
 
       if (mounted) {
         setState(() {
-          _finishedItems = finishedItems;
+          _finishedItems = calendarFinishedItems;
           _allBooks = books;
           _filterBooks();
           _isLoading = false;
