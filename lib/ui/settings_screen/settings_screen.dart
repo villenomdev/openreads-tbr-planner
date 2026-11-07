@@ -504,7 +504,7 @@ class SettingsScreen extends StatelessWidget {
   SettingsTile _buildPlannerSetting(BuildContext context) {
     return SettingsTile.navigation(
       title: Text(
-        LocaleKeys.tbr_planner.tr(),
+        LocaleKeys.planner.tr(),
         style: const TextStyle(fontSize: 16),
       ),
       leading: const Icon(Icons.calendar_month_outlined),
