@@ -196,17 +196,10 @@ class BackupImport {
       await extractFileToDisk(archivePath, targetDirPath);
     } catch (_) {
       try {
-        final inputStream = InputFileStream(archivePath);
-        final archive = ZipDecoder().decodeBuffer(inputStream);
+        final bytes = File(archivePath).readAsBytesSync();
+        final archive = ZipDecoder().decodeBytes(bytes);
         extractArchiveToDisk(archive, targetDirPath);
-        await inputStream.close();
-      } catch (_) {
-        try {
-          final bytes = File(archivePath).readAsBytesSync();
-          final archive = ZipDecoder().decodeBytes(bytes);
-          extractArchiveToDisk(archive, targetDirPath);
-        } catch (_) {}
-      }
+      } catch (_) {}
     }
   }
 
