@@ -38,6 +38,9 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
   late TextEditingController _totalPagesController;
   late TextEditingController _tagsController;
   late TextEditingController _noteController;
+  late TextEditingController _searchBookController;
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _showBookSuggestions = false;
 
   DateTime? _startDate;
   DateTime? _endDate;
@@ -67,6 +70,10 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     _endDate = item?.plannedEndDate;
     _selectedBookId = item?.bookId;
 
+    _searchBookController = TextEditingController(
+      text: item?.bookId != null ? (item?.title ?? '') : '',
+    );
+
     _loadUserBooks();
   }
 
@@ -78,6 +85,12 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
         setState(() {
           _userBooks = books;
           _isLoadingBooks = false;
+          if (_selectedBookId != null && _searchBookController.text.isEmpty) {
+            final matched = books.where((b) => b.id == _selectedBookId);
+            if (matched.isNotEmpty) {
+              _searchBookController.text = matched.first.title;
+            }
+          }
         });
       }
     } catch (_) {
@@ -87,6 +100,8 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
 
   @override
   void dispose() {
+    _searchBookController.dispose();
+    _searchFocusNode.dispose();
     _titleController.dispose();
     _authorController.dispose();
     _priorityController.dispose();
@@ -180,10 +195,28 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     }
   }
 
+  void _selectManualEntry() {
+    setState(() {
+      _selectedBookId = null;
+      _searchBookController.clear();
+      _showBookSuggestions = false;
+      if (widget.isWishlistOnly) {
+        _titleController.clear();
+        _authorController.clear();
+      }
+    });
+    _searchFocusNode.unfocus();
+  }
+
   void _onBookSelected(Book? book) {
-    if (book == null) return;
+    if (book == null) {
+      _selectManualEntry();
+      return;
+    }
     setState(() {
       _selectedBookId = book.id;
+      _searchBookController.text = book.title;
+      _showBookSuggestions = false;
       _titleController.text = book.title;
       _authorController.text = book.author;
       if (book.pages != null && book.pages! > 0) {
@@ -193,6 +226,23 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
         _tagsController.text = book.tags!;
       }
     });
+    _searchFocusNode.unfocus();
+  }
+
+
+  List<Book> get _filteredBooks {
+    final query = _searchBookController.text.trim().toLowerCase();
+    if (query.isEmpty) {
+      return _userBooks.take(50).toList();
+    }
+    return _userBooks
+        .where((b) {
+          final titleMatch = b.title.toLowerCase().contains(query);
+          final authorMatch = b.author.toLowerCase().contains(query);
+          return titleMatch || authorMatch;
+        })
+        .take(50)
+        .toList();
   }
 
   void _save() {
@@ -234,6 +284,144 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
         border: Border.all(color: dividerColor),
       ),
       child: child,
+    );
+  }
+
+  Widget _buildBookSuggestions(ThemeData theme) {
+    final filtered = _filteredBooks;
+
+    double containerHeight = 220;
+    if (!_isLoadingBooks) {
+      final count = filtered.length + 1;
+      final calculatedHeight = 36.0 + (count * 48.0);
+      containerHeight = calculatedHeight < 220 ? calculatedHeight : 220;
+    }
+
+    return SizedBox(
+      height: containerHeight,
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(cornerRadius),
+          border: Border.all(color: dividerColor),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceVariant.withOpacity(0.4),
+                border: Border(bottom: BorderSide(color: dividerColor)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _isLoadingBooks
+                          ? 'Carregando livros do backup...'
+                          : 'Livros do Backup (${filtered.length})',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurface.withOpacity(0.7),
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => setState(() => _showBookSuggestions = false),
+                    borderRadius: BorderRadius.circular(12),
+                    child: const Padding(
+                      padding: EdgeInsets.all(2.0),
+                      child: Icon(Icons.close, size: 16),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_isLoadingBooks)
+              const Expanded(
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else
+              Expanded(
+                child: ListView(
+                  physics: const ClampingScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  children: [
+                    ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.edit_note, size: 18),
+                      title: const Text(
+                        'Nenhum (Entrada manual)',
+                        style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic),
+                      ),
+                      selected: _selectedBookId == null,
+                      onTap: _selectManualEntry,
+                    ),
+                    if (filtered.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Text(
+                          'Nenhum livro encontrado no backup.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: theme.colorScheme.onSurface.withOpacity(0.6),
+                          ),
+                        ),
+                      )
+                    else
+                      ...filtered.map((b) {
+                        final isSelected = _selectedBookId == b.id;
+                        return ListTile(
+                          dense: true,
+                          leading: FaIcon(
+                            FontAwesomeIcons.book,
+                            size: 14,
+                            color: isSelected
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurface.withOpacity(0.6),
+                          ),
+                          title: Text(
+                            b.title,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            ),
+                          ),
+                          subtitle: b.author.isNotEmpty
+                              ? Text(
+                                  b.author,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11),
+                                )
+                              : null,
+                          trailing: isSelected
+                              ? Icon(Icons.check, size: 16, color: theme.colorScheme.primary)
+                              : null,
+                          selected: isSelected,
+                          onTap: () => _onBookSelected(b),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -281,47 +469,90 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
               Expanded(
                 child: ListView(
                   children: [
-                    // Campo 1: Nenhum (Entrada manual) / Livro do OpenReads
+                    // Campo 1: Barra de pesquisa / Livro do OpenReads
                     _buildStyledField(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          value: _selectedBookId,
-                          isExpanded: true,
-                          hint: const Text('Nenhum (Entrada manual)', style: TextStyle(fontSize: 13)),
-                          items: [
-                            const DropdownMenuItem<int>(
-                              value: null,
-                              child: Text('Nenhum (Entrada manual)', style: TextStyle(fontSize: 13)),
-                            ),
-                            ..._userBooks.map(
-                              (b) => DropdownMenuItem<int>(
-                                value: b.id,
-                                child: Text(
-                                  '${b.title}${b.author.isNotEmpty ? " — ${b.author}" : ""}',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                      child: TextField(
+                        controller: _searchBookController,
+                        focusNode: _searchFocusNode,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          labelText: _selectedBookId != null
+                              ? 'Livro vinculado ao backup'
+                              : 'Buscar livro do backup',
+                          labelStyle: TextStyle(
+                            fontSize: 13,
+                            color: _selectedBookId != null
+                                ? theme.colorScheme.primary
+                                : null,
+                          ),
+                          hintText: 'Nenhum (Entrada manual)',
+                          hintStyle: TextStyle(
+                            fontSize: 13,
+                            color: theme.colorScheme.onSurface.withOpacity(0.5),
+                          ),
+                          prefixIcon: Icon(
+                            _selectedBookId != null ? Icons.bookmark_added : Icons.search,
+                            size: 20,
+                            color: _selectedBookId != null ? theme.colorScheme.primary : null,
+                          ),
+                          prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          suffixIconConstraints: const BoxConstraints(minHeight: 32),
+                          suffixIcon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_searchBookController.text.isNotEmpty || _selectedBookId != null)
+                                IconButton(
+                                  icon: const Icon(Icons.close, size: 18),
+                                  tooltip: 'Desvincular livro (Entrada manual)',
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                  splashRadius: 16,
+                                  onPressed: _selectManualEntry,
                                 ),
+                              IconButton(
+                                icon: Icon(
+                                  _showBookSuggestions ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                                  size: 22,
+                                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                                ),
+                                tooltip: _showBookSuggestions ? 'Fechar lista' : 'Abrir lista',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                splashRadius: 16,
+                                onPressed: () {
+                                  setState(() {
+                                    _showBookSuggestions = !_showBookSuggestions;
+                                  });
+                                },
                               ),
-                            ),
-                          ],
-                          onChanged: (bookId) {
-                            if (bookId == null) {
-                              setState(() {
-                                _selectedBookId = null;
-                                if (widget.isWishlistOnly) {
-                                  _titleController.clear();
-                                  _authorController.clear();
-                                }
-                              });
-                            } else {
-                              final b = _userBooks.firstWhere((element) => element.id == bookId);
-                              _onBookSelected(b);
-                            }
-                          },
+                            ],
+                          ),
                         ),
+                        onTap: () {
+                          setState(() {
+                            _showBookSuggestions = true;
+                          });
+                        },
+                        onChanged: (val) {
+                          setState(() {
+                            _showBookSuggestions = true;
+                            if (_selectedBookId != null) {
+                              final matched = _userBooks.where((b) => b.id == _selectedBookId);
+                              if (matched.isEmpty || matched.first.title.toLowerCase() != val.trim().toLowerCase()) {
+                                _selectedBookId = null;
+                              }
+                            }
+                          });
+                        },
                       ),
                     ),
+                    if (_showBookSuggestions) ...[
+                      const SizedBox(height: 6),
+                      _buildBookSuggestions(theme),
+                    ],
                     const SizedBox(height: 10),
                     // Campo 2: Título
                     _buildStyledField(
