@@ -78,14 +78,14 @@ jobs:
 
       - name: Upload APKs as Artifacts
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: Openreads_Planejador_APKs
           path: dist/*.apk
-          retention-days: 30
+          retention-days: 7
 
-      - name: Create GitHub Release (if tagged)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*.apk
-          generate_release_notes: true
+      - name: Upload APKs to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create v2.11.0-planejador dist/*.apk --title "Openreads Planejador v2.11.0" --notes "Compilação automatizada com suporte ao Planejador de Leituras" --clobber || gh release upload v2.11.0-planejador dist/*.apk --clobber
