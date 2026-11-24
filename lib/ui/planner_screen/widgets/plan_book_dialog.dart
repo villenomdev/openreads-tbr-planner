@@ -66,7 +66,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     _tagsController = TextEditingController(text: item?.tags ?? '');
     _noteController = TextEditingController(text: item?.note ?? '');
 
-    _startDate = widget.initialStartDate ?? item?.plannedStartDate ?? (widget.isPlanningFromWishlist ? DateTime.now() : null);
+    _startDate = widget.initialStartDate ?? item?.plannedStartDate;
     _endDate = item?.plannedEndDate;
     _selectedBookId = item?.bookId;
 
@@ -248,6 +248,21 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
   void _save() {
     if (!_formKey.currentState!.validate()) return;
 
+    if (widget.isPlanningFromWishlist || (widget.item != null && widget.item!.status == 'wishlist' && !widget.isWishlistOnly)) {
+      if (_startDate == null || _endDate == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('É preciso definir as datas')),
+        );
+        return;
+      }
+    }
+
+    if (_startDate != null && _endDate != null && _startDate!.isAfter(_endDate!)) {
+      final temp = _startDate;
+      _startDate = _endDate;
+      _endDate = temp;
+    }
+
     final isPlanned = _startDate != null && _endDate != null;
     final item = PlannerItem(
       id: widget.item?.id,
@@ -256,13 +271,15 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
       author: _authorController.text.trim().isNotEmpty ? _authorController.text.trim() : null,
       status: widget.isWishlistOnly
           ? 'wishlist'
-          : (widget.item != null
-              ? widget.item!.status
-              : (widget.initialStatus ?? (isPlanned ? 'planned' : 'wishlist'))),
+          : (widget.isPlanningFromWishlist
+              ? 'planned'
+              : (widget.item != null
+                  ? (isPlanned && widget.item!.status == 'wishlist' ? 'planned' : widget.item!.status)
+                  : (widget.initialStatus ?? (isPlanned ? 'planned' : 'wishlist')))),
       priority: widget.isWishlistOnly ? 0 : (int.tryParse(_priorityController.text) ?? 0),
       note: widget.isWishlistOnly ? null : (_noteController.text.trim().isNotEmpty ? _noteController.text.trim() : null),
-      plannedStartDate: widget.isWishlistOnly ? null : (isPlanned ? _startDate : null),
-      plannedEndDate: widget.isWishlistOnly ? null : (isPlanned ? _endDate : null),
+      plannedStartDate: widget.isWishlistOnly ? null : _startDate,
+      plannedEndDate: widget.isWishlistOnly ? null : _endDate,
       dailyPages: widget.isWishlistOnly ? null : int.tryParse(_dailyPagesController.text),
       totalPages: widget.isWishlistOnly ? null : int.tryParse(_totalPagesController.text),
       tags: widget.isWishlistOnly ? null : (_tagsController.text.trim().isNotEmpty ? _tagsController.text.trim() : null),

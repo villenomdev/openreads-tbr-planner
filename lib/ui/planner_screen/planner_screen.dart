@@ -84,6 +84,13 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
         await _plannerController.createPlannerItem(result);
       }
       _loadItems();
+      final wasWishlist = item != null && item.status == 'wishlist';
+      if ((isPlanning || wasWishlist) && result.status == 'planned' && mounted) {
+        _tabController.animateTo(1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('"${result.title}" movido para Planejados.')),
+        );
+      }
     }
   }
 
