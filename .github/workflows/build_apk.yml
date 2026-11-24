@@ -88,4 +88,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v2.11.0-planejador dist/*.apk --title "Openreads Planejador v2.11.0" --notes "Compilação automatizada com suporte ao Planejador de Leituras" --clobber || gh release upload v2.11.0-planejador dist/*.apk --clobber
+          gh release upload v2.11.0-planejador dist/*.apk --clobber
