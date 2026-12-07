@@ -381,7 +381,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                     ListTile(
                       dense: true,
                       leading: const Icon(Icons.edit_note, size: 18),
-                      title: const Text(
+                      title: Text(
                         'tbr_manual_entry'.tr(),
                         style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic),
                       ),
@@ -672,7 +672,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                             child: TextFormField(
                               controller: _totalPagesController,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 border: InputBorder.none,
                                 labelText: 'tbr_total_pages'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
@@ -687,7 +687,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                             child: TextFormField(
                               controller: _dailyPagesController,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 border: InputBorder.none,
                                 labelText: 'tbr_daily_pages'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
@@ -725,7 +725,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                             child: TextFormField(
                               controller: _priorityController,
                               keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 border: InputBorder.none,
                                 labelText: 'tbr_priority'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
@@ -740,7 +740,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                           child: _buildStyledField(
                             child: TextFormField(
                               controller: _tagsController,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 border: InputBorder.none,
                                 labelText: 'tbr_tags'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
@@ -756,7 +756,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                       child: TextFormField(
                         controller: _noteController,
                         maxLines: 2,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
                           labelText: 'tbr_note_label'.tr(),
                           labelStyle: TextStyle(fontSize: 13),
