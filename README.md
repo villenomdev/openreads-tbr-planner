@@ -163,7 +163,7 @@ welcome.
 - **What platforms is Openreads TBR Planner available for?**
   The app is written in the cross-platform framework Flutter. Android and
   iOS versions can be built from source; the Android APK is published on
-  the [releases page](https://github.com/villenomdev/openreads-planejador/releases).
+  the [releases page](https://github.com/villenomdev/openreads-tbr-planner/releases).
   Releasing an app to the App Store requires a paid Apple Developer
   account ($99 per year).
 - **Does the app support importing/exporting CSV files?**
