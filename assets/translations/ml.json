@@ -1,1 +1,9 @@
-{}
+{
+  "planner": "പ്ലാനർ",
+  "tbr_planner": "പ്ലാനർ",
+  "tbr_catalog": "കാറ്റലോഗ്",
+  "tbr_wishlist": "വിഷ്‌ലിസ്റ്റ്",
+  "tbr_planned": "ആസൂത്രണം ചെയ്തത്",
+  "tbr_calendar": "കലണ്ടർ",
+  "tbr_finished": "പൂർത്തിയായി"
+}

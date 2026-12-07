@@ -118,21 +118,21 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
 
     if (_startDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione primeiro a data de início.')),
+        SnackBar(content: Text('tbr_select_start_date_first'.tr())),
       );
       return;
     }
 
     if (total == null || total <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe o total de páginas do livro para calcular.')),
+        SnackBar(content: Text('tbr_total_pages_required_calc'.tr())),
       );
       return;
     }
 
     if (daily == null || daily <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe a meta de páginas por dia.')),
+        SnackBar(content: Text('tbr_daily_pages_required'.tr())),
       );
       return;
     }
@@ -144,7 +144,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Término calculado: ${dateFormat.format(_endDate!)} ($durationDays dias)'),
+        content: Text('tbr_end_date_calculated'.tr(namedArgs: {'date': dateFormat.format(_endDate!), 'days': durationDays.toString()})),
       ),
     );
   }
@@ -153,7 +153,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     if (widget.item?.plannedStartDate == null || widget.item?.plannedEndDate == null) return;
     if (_startDate == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Defina uma nova data de início primeiro.')),
+        SnackBar(content: Text('tbr_set_new_start_first'.tr())),
       );
       return;
     }
@@ -167,7 +167,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Duração mantida: ${originalDuration + 1} dias (Término: ${dateFormat.format(_endDate!)})'),
+        content: Text('tbr_duration_kept'.tr(namedArgs: {'days': (originalDuration + 1).toString(), 'date': dateFormat.format(_endDate!)})),
       ),
     );
   }
@@ -251,7 +251,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
     if (widget.isPlanningFromWishlist || (widget.item != null && widget.item!.status == 'wishlist' && !widget.isWishlistOnly)) {
       if (_startDate == null || _endDate == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('É preciso definir as datas')),
+          SnackBar(content: Text('tbr_dates_required'.tr())),
         );
         return;
       }
@@ -342,8 +342,8 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                   Expanded(
                     child: Text(
                       _isLoadingBooks
-                          ? 'Carregando livros do backup...'
-                          : 'Livros do Backup (${filtered.length})',
+                          ? 'tbr_loading_books'.tr()
+                          : 'tbr_library_books'.tr(namedArgs: {'count': filtered.length.toString()}),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
@@ -382,7 +382,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                       dense: true,
                       leading: const Icon(Icons.edit_note, size: 18),
                       title: const Text(
-                        'Nenhum (Entrada manual)',
+                        'tbr_manual_entry'.tr(),
                         style: TextStyle(fontSize: 13, fontStyle: FontStyle.italic),
                       ),
                       selected: _selectedBookId == null,
@@ -392,7 +392,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         child: Text(
-                          'Nenhum livro encontrado no backup.',
+                          'tbr_no_books_found'.tr(),
                           style: TextStyle(
                             fontSize: 12,
                             color: theme.colorScheme.onSurface.withOpacity(0.6),
@@ -469,10 +469,10 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                   Expanded(
                     child: Text(
                       widget.isWishlistOnly
-                          ? (widget.item == null ? 'Adicionar à Wishlist' : 'Editar Wishlist')
+                          ? (widget.item == null ? 'tbr_add_to_wishlist'.tr() : 'tbr_edit_wishlist'.tr())
                           : (widget.item == null
-                              ? 'Novo plano'
-                              : (widget.isPlanningFromWishlist ? 'Planejar leitura' : 'Editar plano')),
+                              ? 'tbr_new_plan'.tr()
+                              : (widget.isPlanningFromWishlist ? 'tbr_plan_reading'.tr() : 'tbr_edit_plan'.tr())),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ),
@@ -497,15 +497,15 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                           border: InputBorder.none,
                           isDense: true,
                           labelText: _selectedBookId != null
-                              ? 'Livro vinculado ao backup'
-                              : 'Buscar livro do backup',
+                              ? 'tbr_linked_book'.tr()
+                              : 'tbr_search_library_book'.tr(),
                           labelStyle: TextStyle(
                             fontSize: 13,
                             color: _selectedBookId != null
                                 ? theme.colorScheme.primary
                                 : null,
                           ),
-                          hintText: 'Nenhum (Entrada manual)',
+                          hintText: 'tbr_manual_entry'.tr(),
                           hintStyle: TextStyle(
                             fontSize: 13,
                             color: theme.colorScheme.onSurface.withOpacity(0.5),
@@ -523,7 +523,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                               if (_searchBookController.text.isNotEmpty || _selectedBookId != null)
                                 IconButton(
                                   icon: const Icon(Icons.close, size: 18),
-                                  tooltip: 'Desvincular livro (Entrada manual)',
+                                  tooltip: 'tbr_unlink_book'.tr(),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                   splashRadius: 16,
@@ -535,7 +535,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                                   size: 22,
                                   color: theme.colorScheme.onSurface.withOpacity(0.6),
                                 ),
-                                tooltip: _showBookSuggestions ? 'Fechar lista' : 'Abrir lista',
+                                tooltip: _showBookSuggestions ? 'tbr_close_list'.tr() : 'tbr_open_list'.tr(),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                 splashRadius: 16,
@@ -575,13 +575,13 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                     _buildStyledField(
                       child: TextFormField(
                         controller: _titleController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
-                          labelText: 'Título *',
+                          labelText: '${'tbr_title'.tr()} *',
                           labelStyle: TextStyle(fontSize: 13),
                           isDense: true,
                         ),
-                        validator: (value) => (value == null || value.trim().isEmpty) ? 'O título é obrigatório.' : null,
+                        validator: (value) => (value == null || value.trim().isEmpty) ? 'tbr_title_required'.tr() : null,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -589,9 +589,9 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                     _buildStyledField(
                       child: TextFormField(
                         controller: _authorController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: InputBorder.none,
-                          labelText: 'Autor',
+                          labelText: 'tbr_author'.tr(),
                           labelStyle: TextStyle(fontSize: 13),
                           isDense: true,
                         ),
@@ -613,7 +613,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      _startDate != null ? dateFormat.format(_startDate!) : 'Data de início',
+                                      _startDate != null ? dateFormat.format(_startDate!) : 'tbr_start_date'.tr(),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: _startDate != null ? null : theme.colorScheme.onSurface.withOpacity(0.5),
@@ -644,7 +644,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      _endDate != null ? dateFormat.format(_endDate!) : 'Data de fim',
+                                      _endDate != null ? dateFormat.format(_endDate!) : 'tbr_end_date'.tr(),
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: _endDate != null ? null : theme.colorScheme.onSurface.withOpacity(0.5),
@@ -674,7 +674,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
-                                labelText: 'Total de páginas',
+                                labelText: 'tbr_total_pages'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
                                 isDense: true,
                               ),
@@ -689,7 +689,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
-                                labelText: 'Páginas por dia',
+                                labelText: 'tbr_daily_pages'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
                                 isDense: true,
                               ),
@@ -706,13 +706,13 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                         TextButton.icon(
                           onPressed: _calculateEndDate,
                           icon: const Icon(Icons.calculate_outlined, size: 16),
-                          label: const Text('Calcular data de fim', style: TextStyle(fontSize: 12)),
+                          label: Text('tbr_calc_end_date'.tr(), style: const TextStyle(fontSize: 12)),
                         ),
                         if (canKeepDuration)
                           TextButton.icon(
                             onPressed: _keepDuration,
                             icon: const Icon(Icons.timelapse_outlined, size: 16),
-                            label: const Text('Manter duração', style: TextStyle(fontSize: 12)),
+                            label: Text('tbr_keep_duration'.tr(), style: const TextStyle(fontSize: 12)),
                           ),
                       ],
                     ),
@@ -727,7 +727,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                               keyboardType: TextInputType.number,
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
-                                labelText: 'Prioridade',
+                                labelText: 'tbr_priority'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
                                 isDense: true,
                               ),
@@ -742,7 +742,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                               controller: _tagsController,
                               decoration: const InputDecoration(
                                 border: InputBorder.none,
-                                labelText: 'Tags (vírgula)',
+                                labelText: 'tbr_tags'.tr(),
                                 labelStyle: TextStyle(fontSize: 13),
                                 isDense: true,
                               ),
@@ -758,7 +758,7 @@ class _PlanBookDialogState extends State<PlanBookDialog> {
                         maxLines: 2,
                         decoration: const InputDecoration(
                           border: InputBorder.none,
-                          labelText: 'Anotações / Objetivo',
+                          labelText: 'tbr_note_label'.tr(),
                           labelStyle: TextStyle(fontSize: 13),
                           isDense: true,
                         ),

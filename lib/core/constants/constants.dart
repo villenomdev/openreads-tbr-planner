@@ -1,5 +1,5 @@
 class Constants {
-  static const appName = 'Openreads';
+  static const appName = 'Openreads TBR Planner';
 
   static const formHeight = 60.0;
 

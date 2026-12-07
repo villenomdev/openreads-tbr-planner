@@ -88,7 +88,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
       if ((isPlanning || wasWishlist) && result.status == 'planned' && mounted) {
         _tabController.animateTo(1);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${result.title}" movido para Planejados.')),
+          SnackBar(content: Text('tbr_moved_to_planned'.tr(namedArgs: {'title': result.title}))),
         );
       }
     }
@@ -124,8 +124,8 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                     FontAwesomeIcons.calendarPlus,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('Novo Plano', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Planejar leitura com datas e metas'),
+                  title: Text('tbr_new_plan'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('tbr_new_plan_subtitle'.tr()),
                   onTap: () {
                     Navigator.pop(ctx);
                     _openPlanDialog(initialStatus: 'planned', isPlanning: true);
@@ -136,8 +136,8 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                     FontAwesomeIcons.database,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('Backup', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Importar e exportar backup (tbr_planner.db)'),
+                  title: Text('tbr_backup'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('tbr_backup_subtitle'.tr()),
                   onTap: () {
                     Navigator.pop(ctx);
                     _showBackupOptionsSheet();
@@ -183,9 +183,9 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                     children: [
                       FaIcon(FontAwesomeIcons.database, size: 16, color: theme.colorScheme.primary),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Backup do Planejador',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      Text(
+                        'tbr_backup_title'.tr(),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                       ),
                     ],
                   ),
@@ -196,8 +196,8 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                     FontAwesomeIcons.fileArrowDown,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('Importar backup', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Restaurar planos a partir do arquivo tbr_planner.db'),
+                  title: Text('tbr_backup_import'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('tbr_backup_import_subtitle'.tr()),
                   onTap: () async {
                     Navigator.pop(ctx);
                     final count = await TbrBackupHelper.importTbrBackup(context);
@@ -211,8 +211,8 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
                     FontAwesomeIcons.fileArrowUp,
                     color: theme.colorScheme.primary,
                   ),
-                  title: const Text('Exportar backup', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Salvar ou compartilhar planos no formato tbr_planner.db'),
+                  title: Text('tbr_backup_export'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('tbr_backup_export_subtitle'.tr()),
                   onTap: () async {
                     Navigator.pop(ctx);
                     await TbrBackupHelper.exportTbrBackup(context);
@@ -231,17 +231,17 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Excluir plano'),
-        content: Text('Deseja excluir "${item.title}" do planejador?'),
+        title: Text('tbr_delete_plan'.tr()),
+        content: Text('tbr_delete_plan_confirm'.tr(namedArgs: {'title': item.title})),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text('cancel'.tr()),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Excluir'),
+            child: Text('tbr_delete'.tr()),
           ),
         ],
       ),
@@ -259,7 +259,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
       _loadItems();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${item.title}" movido para a wishlist.')),
+          SnackBar(content: Text('tbr_moved_to_wishlist'.tr(namedArgs: {'title': item.title}))),
         );
       }
     }
@@ -271,7 +271,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
       _loadItems();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('"${item.title}" movido para Concluídos.')),
+          SnackBar(content: Text('tbr_moved_to_finished'.tr(namedArgs: {'title': item.title}))),
         );
       }
     }
@@ -299,9 +299,9 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Planejador',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        title: Text(
+          'planner'.tr(),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
         bottom: TabBar(
@@ -311,11 +311,11 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
           unselectedLabelColor: theme.colorScheme.onSurface.withOpacity(0.6),
           labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
           unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
-          tabs: const [
-            Tab(text: 'Wishlist'),
-            Tab(text: 'Planejado'),
-            Tab(text: 'Calendário'),
-            Tab(text: 'Concluído'),
+          tabs: [
+            Tab(text: 'tbr_wishlist'.tr()),
+            Tab(text: 'tbr_planned'.tr()),
+            Tab(text: 'tbr_calendar'.tr()),
+            Tab(text: 'tbr_finished'.tr()),
           ],
         ),
       ),
@@ -340,7 +340,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
               children: [
                 // Tab 0: Wishlist
                 _wishlistItems.isEmpty
-                    ? _buildEmptyState('Sua wishlist está vazia.\nToque em + para adicionar um livro que você quer ler um dia.')
+                    ? _buildEmptyState('tbr_empty_wishlist'.tr())
                     : RefreshIndicator(
                         onRefresh: _loadItems,
                         child: ListView.builder(
@@ -361,7 +361,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
 
                 // Tab 1: Planejado
                 _plannedItems.isEmpty
-                    ? _buildEmptyState('Nada planejado ainda.\nToque em + para planejar um livro com datas.')
+                    ? _buildEmptyState('tbr_empty_planned'.tr())
                     : RefreshIndicator(
                         onRefresh: _loadItems,
                         child: ListView.builder(
@@ -402,7 +402,7 @@ class _PlannerScreenState extends State<PlannerScreen> with SingleTickerProvider
 
                 // Tab 3: Concluído
                 _finishedItems.isEmpty
-                    ? _buildEmptyState('Nenhum livro concluído ainda.\nToque em + para adicionar um livro que você já terminou.')
+                    ? _buildEmptyState('tbr_empty_finished'.tr())
                     : RefreshIndicator(
                         onRefresh: _loadItems,
                         child: ListView.builder(

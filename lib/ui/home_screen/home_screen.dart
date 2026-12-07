@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     menuOptions.add(LocaleKeys.settings.tr());
     menuOptions.add(LocaleKeys.planner.tr());
-    menuOptions.add('Catálogo');
+    menuOptions.add('tbr_catalog'.tr());
   }
 
   @override

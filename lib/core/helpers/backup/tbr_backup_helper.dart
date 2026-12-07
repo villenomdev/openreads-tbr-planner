@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:openreads/core/helpers/backup/backup_general.dart';
@@ -193,10 +194,10 @@ class TbrBackupHelper {
         ));
       }
 
-      BackupGeneral.showInfoSnackbar('Backup exportado com sucesso ($tbrFileName)!');
+      BackupGeneral.showInfoSnackbar('tbr_backup_export_success'.tr());
       return true;
     } catch (e) {
-      BackupGeneral.showInfoSnackbar('Erro ao exportar backup: $e');
+      BackupGeneral.showInfoSnackbar('tbr_backup_error'.tr());
       return false;
     }
   }
@@ -409,11 +410,7 @@ class TbrBackupHelper {
       } else {
         await importDb.close();
         final foundTables = tableNames.where((t) => !t.startsWith('sqlite_')).join(', ');
-        BackupGeneral.showInfoSnackbar(
-          foundTables.isEmpty
-              ? 'Arquivo de banco vazio ou corrompido (nenhuma tabela encontrada).'
-              : 'Nenhuma tabela compatível encontrada (tabelas encontradas: $foundTables).',
-        );
+        BackupGeneral.showInfoSnackbar('tbr_backup_import_invalid'.tr());
         return 0;
       }
 
@@ -424,10 +421,10 @@ class TbrBackupHelper {
         }
       } catch (_) {}
 
-      BackupGeneral.showInfoSnackbar('$count planos importados com sucesso!');
+      BackupGeneral.showInfoSnackbar('tbr_backup_imported_count'.tr(namedArgs: {'count': count.toString()}));
       return count;
     } catch (e) {
-      BackupGeneral.showInfoSnackbar('Erro ao importar backup: $e');
+      BackupGeneral.showInfoSnackbar('tbr_backup_error'.tr());
       return 0;
     }
   }

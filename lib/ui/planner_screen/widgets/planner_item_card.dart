@@ -139,56 +139,56 @@ class PlannerItemCard extends StatelessWidget {
                                   }
                                 },
                                 itemBuilder: (context) => [
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'edit',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.edit_outlined, size: 18),
-                                        SizedBox(width: 10),
-                                        Text('Editar'),
+                                        const Icon(Icons.edit_outlined, size: 18),
+                                        const SizedBox(width: 10),
+                                        Text('tbr_edit'.tr()),
                                       ],
                                     ),
                                   ),
                                   if (onPlan != null)
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'plan',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.calendar_month_outlined, size: 18),
-                                          SizedBox(width: 10),
-                                          Text('Planejar datas'),
+                                          const Icon(Icons.calendar_month_outlined, size: 18),
+                                          const SizedBox(width: 10),
+                                          Text('tbr_plan_dates'.tr()),
                                         ],
                                       ),
                                     ),
                                   if (onMoveToWishlist != null)
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'wishlist',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.bookmark_outline, size: 18),
-                                          SizedBox(width: 10),
-                                          Text('Mover para a wishlist'),
+                                          const Icon(Icons.bookmark_outline, size: 18),
+                                          const SizedBox(width: 10),
+                                          Text('tbr_move_to_wishlist'.tr()),
                                         ],
                                       ),
                                     ),
                                   if (onMarkFinished != null)
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'finish',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.check_circle_outline, size: 18),
-                                          SizedBox(width: 10),
-                                          Text('Mover para concluídos'),
+                                          const Icon(Icons.check_circle_outline, size: 18),
+                                          const SizedBox(width: 10),
+                                          Text('tbr_move_to_finished'.tr()),
                                         ],
                                       ),
                                     ),
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'delete',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.delete_outline, size: 18, color: Colors.red),
-                                        SizedBox(width: 10),
-                                        Text('Excluir', style: TextStyle(color: Colors.red)),
+                                        const Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                        const SizedBox(width: 10),
+                                        Text('tbr_delete'.tr(), style: const TextStyle(color: Colors.red)),
                                       ],
                                     ),
                                   ),
@@ -232,7 +232,7 @@ class PlannerItemCard extends StatelessWidget {
                                     ),
                                   ),
                                 Text(
-                                  '${item.dailyPages} págs/dia',
+                                  'tbr_pages_per_day'.tr(namedArgs: {'pages': item.dailyPages.toString()}),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: theme.colorScheme.onSurface.withOpacity(0.7),
@@ -241,7 +241,7 @@ class PlannerItemCard extends StatelessWidget {
                               ],
                               if (item.totalPages != null && item.totalPages! > 0)
                                 Text(
-                                  ' (${item.totalPages} págs)',
+                                  'tbr_total_pages_value'.tr(namedArgs: {'pages': item.totalPages.toString()}),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: theme.colorScheme.onSurface.withOpacity(0.5),
@@ -267,7 +267,7 @@ class PlannerItemCard extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    'Lendo hoje',
+                                    'tbr_reading_today'.tr(),
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
@@ -288,7 +288,7 @@ class PlannerItemCard extends StatelessWidget {
                                     ),
                                   ),
                                   child: Text(
-                                    'Atrasado',
+                                    'tbr_overdue'.tr(),
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.bold,
@@ -298,7 +298,7 @@ class PlannerItemCard extends StatelessWidget {
                                 ),
                               if (item.priority > 0)
                                 Text(
-                                  'Prioridade: ${item.priority}',
+                                  'tbr_priority_value'.tr(namedArgs: {'priority': item.priority.toString()}),
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: theme.colorScheme.onSurface.withOpacity(0.6),
