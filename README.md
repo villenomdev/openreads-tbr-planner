@@ -4,8 +4,6 @@
  <img src='doc/github/github-banner.png' width='100%'/>
 </p>
 
-[![GitHub tag (latest by date)](https://img.shields.io/github/v/tag/villenomdev/openreads-planejador?label=latest%20version&style=flat-square)](https://github.com/villenomdev/openreads-planejador/releases/latest)
-
 **Openreads TBR Planner** is a privacy-oriented, open-source, cross-platform
 book tracker written in Flutter for Android and iOS. It is a **fork of
 [Openreads](https://github.com/mateusz-bak/openreads)** that adds two
@@ -158,90 +156,7 @@ supported by Openreads. The Planner and Catalog names are translated in
 every supported language; the remaining Planner messages are available in
 English and Brazilian Portuguese and fall back to English in other
 languages. Contributions with translations for the Planner strings are
-welcome (see [Contributing](#contributing)).
-
-## Get the app
-
-### Android (APK)
-
-1. Go to the
-   [latest release](https://github.com/villenomdev/openreads-planejador/releases/latest).
-2. Download **`openreads-tbr.apk`** (the universal APK; per-ABI builds
-   named `openreads-tbr-arm64.apk`, `openreads-tbr-armeabi-v7a.apk` and
-   `openreads-tbr-x86_64.apk` are attached to the same release).
-3. Open the file on your Android device and allow installation from that
-   source when asked.
-
-The APK is built on GitHub itself: every tag triggers the
-`Build Openreads TBR Planner APK` workflow (`.github/workflows/build_apk.yml`),
-which compiles the release APK with Flutter and uploads it to the release.
-A published release also triggers `.github/workflows/github_release.yml`,
-which attaches the renamed APK files to the release. No local build is
-needed to get the APK.
-
-> ⚠️ If you already have the original Openreads app installed, this fork
-> installs as a separate app (same package id, different display name), so
-> back up your books first if you plan to move your data.
-
-## Build from source
-
-1. Clone this repository:
-
-   ```sh
-   git clone https://github.com/villenomdev/openreads-planejador.git
-   cd openreads-planejador
-   ```
-
-2. Download dependencies:
-
-   ```sh
-   flutter pub get
-   ```
-
-3. Build and install the app on your device:
-
-   ```sh
-   flutter run
-   ```
-
-   > ⚠️ If you already have the app installed on your device, this step
-   > will uninstall it before installing the debug version. This deletes
-   > all app data — make a backup first (Settings → Backup, and Planner →
-   > Backup for your plans).
-
-### Development notes
-
-- Flutter version is pinned in `.flutter-version`.
-- The Dart package name is still `openreads` (imports are
-  `package:openreads/...`). Only the product/display name was changed to
-  **Openreads TBR Planner** (app title, Android label and iOS display
-  name); renaming the Dart package would have required rewriting every
-  import, with no benefit to users.
-- Translations live in `assets/translations/` and use
-  [easy_localization](https://pub.dev/packages/easy_localization). Planner
-  strings use the `tbr_*` keys. After adding a key, run the
-  easy_localization code generator to refresh
-  `lib/generated/locale_keys.g.dart` if you use the `LocaleKeys` constants;
-  string-literal `'tbr_*'.tr()` calls do not need it.
-
-## 🤝 Contributing
-
-Do you want to support Openreads TBR Planner development? You are welcome
-to:
-
-- **Report bugs or suggest new ideas** — submit an issue here:
-  [openreads-planejador issues](https://github.com/villenomdev/openreads-planejador/issues).
-- **Translate the app** — the upstream project translates on
-  [Weblate](https://hosted.weblate.org/engage/openreads/). Planner-specific
-  strings (`tbr_*` keys in `assets/translations/`) are translated by pull
-  request to this repository.
-- **Read the contributors guide** — see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## 📄 Attributions
-
-### 👁️‍🗨️ Icons
-
-[Font Awesome](https://fontawesome.com/ "Font Awesome")
+welcome.
 
 ## ❓ FAQ
 
