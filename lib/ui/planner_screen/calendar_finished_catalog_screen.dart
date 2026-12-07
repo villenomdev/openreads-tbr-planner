@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openreads/core/constants/enums/enums.dart';
@@ -31,7 +32,7 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
   Future<void> _loadFinishedBooks() async {
     setState(() => _isLoading = true);
     try {
-      // Carrega exclusivamente os livros concluídos do catálogo do Openreads (sem misturar com o Planejador)
+      // Loads only the finished books from the Openreads library (never mixed with the Planner)
       final readBooks = await _databaseController.getBooks(status: 0);
       final allNotDeleted = await _databaseController.getAllNotDeletedBooks();
 
@@ -52,7 +53,7 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
         }
       }
 
-      // Monta a lista de itens exclusivamente a partir das leituras com data de término confirmada
+      // Builds the list only from readings with a confirmed finish date
       final List<PlannerItem> calendarFinishedItems = [];
       final Set<String> seenEntries = {};
 
@@ -113,9 +114,9 @@ class _CalendarFinishedCatalogScreenState extends State<CalendarFinishedCatalogS
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Catálogo',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+        title: Text(
+          'tbr_catalog'.tr(),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
       ),

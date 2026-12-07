@@ -520,9 +520,9 @@ class SettingsScreen extends StatelessWidget {
 
   SettingsTile _buildPlannerCatalogSetting(BuildContext context) {
     return SettingsTile.navigation(
-      title: const Text(
-        'Catálogo',
-        style: TextStyle(fontSize: 16),
+      title: Text(
+        'tbr_catalog'.tr(),
+        style: const TextStyle(fontSize: 16),
       ),
       leading: const Icon(Icons.collections_bookmark_outlined),
       onPressed: (context) {

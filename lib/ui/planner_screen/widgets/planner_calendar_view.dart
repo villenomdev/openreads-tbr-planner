@@ -133,7 +133,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final monthFormat = DateFormat('MMMM yyyy');
+    final monthFormat = DateFormat('MMMM yyyy', context.locale.toString());
     final selectedDayItems = _getItemsForDay(_selectedDate);
 
     final daysInMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 0).day;
@@ -142,7 +142,11 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    final weekDayNames = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    // Weekday abbreviations in the user's language (2024-01-07 was a Sunday).
+    final weekDayNames = List.generate(
+      7,
+      (i) => DateFormat('EEE', context.locale.toString()).format(DateTime(2024, 1, 7 + i)),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -321,7 +325,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
                                       Padding(
                                         padding: const EdgeInsets.only(left: 2),
                                         child: Text(
-                                          '+${itemsOnDay.length - 3} mais',
+                                          'tbr_more_items'.tr(namedArgs: {'count': (itemsOnDay.length - 3).toString()}),
                                           style: TextStyle(
                                             fontSize: 8,
                                             fontWeight: FontWeight.bold,
@@ -351,14 +355,14 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Planos em ${dateFormat.format(_selectedDate)} (${selectedDayItems.length})',
+                'tbr_plans_on_date'.tr(namedArgs: {'date': dateFormat.format(_selectedDate), 'count': selectedDayItems.length.toString()}),
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
               ),
               if (widget.onAddForDate != null)
                 TextButton.icon(
                   onPressed: () => widget.onAddForDate!(_selectedDate),
                   icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Planejar', style: TextStyle(fontSize: 13)),
+                  label: Text('tbr_plan'.tr(), style: const TextStyle(fontSize: 13)),
                 ),
             ],
           ),
@@ -370,7 +374,7 @@ class _PlannerCalendarViewState extends State<PlannerCalendarView> {
             padding: const EdgeInsets.all(28),
             child: Center(
               child: Text(
-                'Nenhum livro planejado para este dia.',
+                'tbr_empty_day'.tr(),
                 style: TextStyle(
                   fontSize: 13,
                   color: theme.colorScheme.onSurface.withOpacity(0.6),
