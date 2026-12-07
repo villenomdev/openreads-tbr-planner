@@ -1,1 +1,9 @@
-{}
+{
+  "planner": "Planner",
+  "tbr_planner": "Planner",
+  "tbr_catalog": "Catalog",
+  "tbr_wishlist": "Wishlist",
+  "tbr_planned": "Naplano",
+  "tbr_calendar": "Kalendaryo",
+  "tbr_finished": "Natapos"
+}

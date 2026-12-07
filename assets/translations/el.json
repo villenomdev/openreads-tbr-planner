@@ -1,4 +1,11 @@
 {
-    "books_finished": "Ολοκληρωμένο",
-    "book_status_finished": "Ολοκληρωμένο"
+  "books_finished": "Ολοκληρωμένο",
+  "book_status_finished": "Ολοκληρωμένο",
+  "planner": "Προγραμματιστής",
+  "tbr_planner": "Προγραμματιστής",
+  "tbr_catalog": "Κατάλογος",
+  "tbr_wishlist": "Λίστα επιθυμιών",
+  "tbr_planned": "Προγραμματισμένο",
+  "tbr_calendar": "Ημερολόγιο",
+  "tbr_finished": "Ολοκληρωμένο"
 }
