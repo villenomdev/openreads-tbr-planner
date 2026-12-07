@@ -1,5 +1,5 @@
 name: openreads
-description: A mobile books tracker written in Flutter. Free, private and open source.
+description: Openreads TBR Planner - a fork of Openreads, a mobile books tracker written in Flutter, with a reading planner (TBR Planner) and a finished-readings catalog. Free, private and open source.
 
 publish_to: "none"
 
