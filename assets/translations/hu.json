@@ -1,1 +1,9 @@
-{}
+{
+  "planner": "Tervező",
+  "tbr_planner": "Tervező",
+  "tbr_catalog": "Katalógus",
+  "tbr_wishlist": "Kívánságlista",
+  "tbr_planned": "Tervezett",
+  "tbr_calendar": "Naptár",
+  "tbr_finished": "Befejezett"
+}
